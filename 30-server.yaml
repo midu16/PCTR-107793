@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pctr-server
+  namespace: pctr-107793
+  labels:
+    app: pctr-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pctr-server
+  template:
+    metadata:
+      labels:
+        app: pctr-server
+    spec:
+      containers:
+        - name: server
+          image: REGISTRY_PLACEHOLDER/pctr107793-replicator:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/app/traffic_gen.py"]
+          envFrom:
+            - configMapRef:
+                name: pctr-config
+          env:
+            - name: MODE
+              value: "server"
+            - name: MY_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          ports:
+            - name: udp
+              containerPort: 5000
+              protocol: UDP
+          resources:
+            requests:
+              cpu: "2"
+              memory: "512Mi"
+            limits:
+              cpu: "4"
+              memory: "1Gi"
+---
+# Headless service: DNS resolves to the server POD IP, so senders talk
+# pod-to-pod through the OVN datapath (not a service VIP / SNAT path).
+apiVersion: v1
+kind: Service
+metadata:
+  name: pctr-server
+  namespace: pctr-107793
+  labels:
+    app: pctr-server
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - name: udp
+      port: 5000
+      targetPort: 5000
+      protocol: UDP
+  selector:
+    app: pctr-server

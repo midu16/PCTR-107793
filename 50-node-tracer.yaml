@@ -1,0 +1,48 @@
+# OPTIONAL: node datapath-load probe.
+#
+# Captures the PCTR-107793 signature directly from /proc (no perf needed):
+#   per-CPU %softirq + per-CPU NET_RX/NET_TX softirq rates.
+# Expect one CPU with a large %softirq while the others are ~0 while the
+# senders run.
+#
+# Requires hostPID -> deploy under the 'privileged' SCC (or grant hostPID):
+#   oc adm policy add-scc-capability restricted hostPID   # if you must stay on restricted
+# or temporarily use:  oc adm policy add-scc-to-group system:serviceaccount:pctr-107793:default privileged
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pctr-node-tracer
+  namespace: pctr-107793
+  labels:
+    app: pctr-node-tracer
+spec:
+  selector:
+    matchLabels:
+      app: pctr-node-tracer
+  template:
+    metadata:
+      labels:
+        app: pctr-node-tracer
+    spec:
+      hostNetwork: true
+      hostPID: true
+      containers:
+        - name: tracer
+          image: REGISTRY_PLACEHOLDER/pctr107793-replicator:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/app/node_tracer.py"]
+          env:
+            - name: SAMPLE_INTERVAL
+              value: "5"
+            - name: OUT_FILE
+              value: "/data/tracer.csv"
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          hostPath:
+            path: /var/lib/pctr-107793-tracer
+            type: DirectoryOrCreate

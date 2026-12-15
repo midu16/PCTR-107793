@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pctr-config
+  namespace: pctr-107793
+data:
+  # ------------------------------------------------------------------
+  # PCTR-107793 replicator knobs
+  # ------------------------------------------------------------------
+  # The fault/baseline switch. The VGF app writes its own IP header with
+  # TTL=255 (IP_HDRINCL), which OVN unwildcards -> its own megaflow -> deeper
+  # mask walk. Baseline (TTL=64) shares the common megaflow.
+  TTL: "255"
+
+  # Raw-socket (IP_HDRINCL) path = faithful to VGF, needs NET_RAW / privileged
+  # SCC. "0" = plain UDP + IP_TTL (no capabilities, works under 'restricted').
+  RAW: "0"
+
+  # Reply/payload size in bytes. Keep < 8914 to avoid the OVN PMTUD upcall.
+  PKT_SIZE: "1200"
+
+  # UDP listen/sport for the server.
+  LISTEN_PORT: "5000"
+
+  # Sender load: packets/sec PER sender pod, number of distinct source ports
+  # (fan-in -> conntrack entries), and worker threads per pod for PPS headroom.
+  RATE_PPS: "50000"
+  SRC_PORT_BASE: "30000"
+  SRC_PORT_COUNT: "21"
+  SEND_THREADS: "2"
+
+  # 0 = run until deleted.
+  DURATION: "0"
+
+  # Target for senders = headless server service (bare name; the sender
+  # expands it to <name>.<ns>.svc.cluster.local using its own namespace).
+  TARGET: "pctr-server"

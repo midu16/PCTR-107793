@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pctr-sender
+  namespace: pctr-107793
+  labels:
+    app: pctr-sender
+spec:
+  # Fan-in: each replica is a separate sender pod (own pod IP) talking to the
+  # server pod. More replicas = more distinct source IPs = more OVN flows.
+  replicas: 8
+  selector:
+    matchLabels:
+      app: pctr-sender
+  template:
+    metadata:
+      labels:
+        app: pctr-sender
+    spec:
+      # Prefer to spread senders across nodes so cross-node traffic is
+      # geneve-encapsulated (adds the encap cost). Soft: still schedules on a
+      # single-node cluster.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: pctr-sender
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: sender
+          image: REGISTRY_PLACEHOLDER/pctr107793-replicator:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/app/traffic_gen.py"]
+          envFrom:
+            - configMapRef:
+                name: pctr-config
+          env:
+            - name: MODE
+              value: "sender"
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          resources:
+            requests:
+              cpu: "1"
+              memory: "256Mi"
+            limits:
+              cpu: "2"
+              memory: "512Mi"
