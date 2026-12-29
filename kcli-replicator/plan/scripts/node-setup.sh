@@ -11,6 +11,10 @@
 #
 # NOTE: the ovn-kubernetes image has an ENTRYPOINT (ovnkube.sh), so every
 # podman invocation MUST override --entrypoint with the daemon binary.
+#
+# Containers also run --privileged: with SELinux enforcing, the container
+# domain cannot write the root-owned runtime volumes otherwise — and the
+# ovnkube pod on an OpenShift node is privileged as well.
 set -euo pipefail
 
 ROLE=$1; MY_IP=$2; PEER_IP=$3; GW=$4; REPO=$5; VER=$6
@@ -53,7 +57,7 @@ mkdir -p /var/lib/openvswitch /run/openvswitch /var/log/openvswitch
 
 # helper: one-shot command inside the 4.20.52 image, sharing runtime dirs.
 # $1 = absolute entrypoint binary, rest = its arguments.
-helper(){ local ep="$1"; shift; podman run --rm --net=host --entrypoint "$ep" \
+helper(){ local ep="$1"; shift; podman run --rm --privileged --net=host --entrypoint "$ep" \
   -v /var/lib/openvswitch:/var/lib/openvswitch \
   -v /run/openvswitch:/run/openvswitch \
   -v /var/log/openvswitch:/var/log/openvswitch \
@@ -76,7 +80,7 @@ cat > /etc/systemd/system/pctr-ovsdb.service <<UNIT
 Description=PCTR ovsdb-server (Open_vSwitch conf.db)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovsdb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/conf.db --remote=punix:/run/openvswitch/db.sock --remote=db:Open_vSwitch,Open_vSwitch,manager_options --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovsdb --privileged --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/conf.db --remote=punix:/run/openvswitch/db.sock --remote=db:Open_vSwitch,Open_vSwitch,manager_options --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -110,7 +114,7 @@ cat > /etc/systemd/system/pctr-ovnnb.service <<UNIT
 Description=PCTR ovsdb-server (OVN Northbound)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnnb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnnb_db.db --remote=punix:/run/openvswitch/ovnnb_db.sock --remote=ptcp:6641 --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnnb --privileged --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnnb_db.db --remote=punix:/run/openvswitch/ovnnb_db.sock --remote=ptcp:6641 --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -121,7 +125,7 @@ cat > /etc/systemd/system/pctr-ovnsb.service <<UNIT
 Description=PCTR ovsdb-server (OVN Southbound)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnsb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnsb_db.db --remote=punix:/run/openvswitch/ovnsb_db.sock --remote=ptcp:6642 --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnsb --privileged --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnsb_db.db --remote=punix:/run/openvswitch/ovnsb_db.sock --remote=ptcp:6642 --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -132,7 +136,7 @@ cat > /etc/systemd/system/pctr-ovnnorthd.service <<UNIT
 Description=PCTR ovn-northd
 After=pctr-ovnnb.service pctr-ovnsb.service
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnnorthd --net=host --entrypoint /usr/bin/ovn-northd $VOLS $IMG --ovnnb-db=unix:/run/openvswitch/ovnnb_db.sock --ovnsb-db=unix:/run/openvswitch/ovnsb_db.sock --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnnorthd --privileged --net=host --entrypoint /usr/bin/ovn-northd $VOLS $IMG --ovnnb-db=unix:/run/openvswitch/ovnnb_db.sock --ovnsb-db=unix:/run/openvswitch/ovnsb_db.sock --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target

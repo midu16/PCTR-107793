@@ -17,8 +17,8 @@ set -euo pipefail
 CENTRAL=$1; VER=$2
 IMG="localhost/ovnkube:${VER}"
 # (the image has an ENTRYPOINT; override it with the ovn ctl binaries)
-nb(){ podman run --rm --net=host --entrypoint /usr/bin/ovn-nbctl "$IMG" --db=tcp:${CENTRAL}:6641 "$@"; }
-sb(){ podman run --rm --net=host --entrypoint /usr/bin/ovn-sbctl "$IMG" --db=tcp:${CENTRAL}:6642 "$@"; }
+nb(){ podman run --rm --privileged --net=host --entrypoint /usr/bin/ovn-nbctl "$IMG" --db=tcp:${CENTRAL}:6641 "$@"; }
+sb(){ podman run --rm --privileged --net=host --entrypoint /usr/bin/ovn-sbctl "$IMG" --db=tcp:${CENTRAL}:6642 "$@"; }
 
 # wait until BOTH chassis are registered in the SB
 N=0
