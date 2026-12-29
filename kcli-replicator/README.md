@@ -51,6 +51,7 @@ exercise (`docs/replication-report.md` §3).
 
 | Path | Purpose |
 |---|---|
+| `setup.yml` | Ansible playbook: all hypervisor prerequisites (Step 0), idempotent |
 | `plan/plan.yml` | the kcli plan: `pctr-underlay` network + `pctr-node1`/`pctr-node2` VMs, their files and first-boot commands |
 | `plan/scripts/node-setup.sh` | per-node prep: packages, OVS kernel module, 4.20.52 image load, DBs, one systemd unit per daemon, OVN integration IDs |
 | `plan/scripts/ovn-topology.sh` | logical fabric on the central node: switches, router, pod ports, stateful ACLs (waits for both chassis) |
@@ -66,14 +67,33 @@ exercise (`docs/replication-report.md` §3).
 
 ### Step 0 — prerequisites (kcli hypervisor)
 
+**Automated (recommended):** the prerequisite playbook does all of this,
+idempotently, from this directory:
+
+```bash
+sudo dnf install -y ansible-core        # one-time bootstrap
+ansible-playbook setup.yml              # from kcli-replicator/
+```
+
+It installs KVM/libvirt + kcli (copr), verifies hardware (VT, CPUs, RAM,
+pool space), ensures an SSH keypair for the invoking user (kcli injects it
+into the VMs), downloads the sha256-verified Rocky 9.8 image into the
+libvirt `default` pool as `rocky98.qcow2`, fetches the pinned OpenShift
+4.20.52 `ovn-kubernetes` artifact via `ovnkube-image-prep.sh`, assembles
+`plan/files/`, and checks egress to `dl.rockylinux.org` and `quay.io`.
+
+Manual equivalent:
+
 * kcli (any recent build), libvirt, ~10 GB disk and 4 vCPU / 8 GB RAM free per VM.
-* The Rocky 9.8 cloud image in the `default` pool as **`rocky98`**:
+* The Rocky 9.8 cloud image in the `default` pool as **`rocky98.qcow2`**:
   ```bash
   curl -L -o /var/lib/libvirt/images/rocky98.qcow2 \
     https://dl.rockylinux.org/vault/rocky/9.8/images/x86_64/Rocky-9-GenericCloud-Base-9.8-20260525.0.x86_64.qcow2
   # sha256 92c206cc6f790c61583247eefe87890f8828420662c17cacf247cec78ab4eec8
   ```
-* egress to `quay.io` (public, anonymous) for Step 1.
+  (the pool directory is wherever `virsh pool-dumpxml default` points —
+  `virsh pool-refresh default` after placing the file)
+* egress to `quay.io` (public, anonymous) for the artifact fetch.
 
 ### Step 1 — fetch the OpenShift 4.20.52 components
 
@@ -89,7 +109,8 @@ Pulls `ovn-kubernetes` from the pinned 4.20.52 payload digest and writes
 kcli-replicator/deploy.sh
 ```
 1. verifies the image artifact and assembles `plan/files/`,
-2. serves `artifacts/` over HTTP on the underlay gateway,
+2. serves `artifacts/` over HTTP on the underlay gateway (opens firewalld
+   port 8000 in the bridge zone for the duration, closes it after),
 3. `kcli create plan -f plan/plan.yml pctr107793` — creates the network and
    both VMs; on first boot each node runs `node-setup.sh` (packages, OVS
    kernel module, image load, databases, daemon containers),
@@ -106,7 +127,7 @@ installed for root by `node-setup.sh`).
 ```bash
 ssh root@192.168.126.11 podman ps                 # 6 daemon containers on the central node
 ssh root@192.168.126.12 podman ps                 # 3 on the chassis
-ssh root@192.168.126.11 "podman run --rm --net=host localhost/ovnkube:4.20.52 ovn-sbctl --db=tcp:127.0.0.1:6642 show"   # 2 chassis, 2 encaps (geneve)
+ssh root@192.168.126.11 "podman run --rm --net=host --entrypoint /usr/bin/ovn-sbctl localhost/ovnkube:4.20.52 --db=tcp:127.0.0.1:6642 show"   # 2 chassis, 2 encaps (geneve)
 ```
 
 ### Step 4 — run the replication profiles
@@ -142,6 +163,8 @@ kcli-replicator/teardown.sh
 * Components are **exactly** the ones OpenShift 4.20.52 ships (see
   [`component-provenance.md`](component-provenance.md)); deployment is
   stripped to the required daemons, same model as the ovnkube pod.
+  The ovn-kubernetes image has an `ENTRYPOINT` (`ovnkube.sh`), so every
+  `podman run` in these scripts overrides `--entrypoint` explicitly.
 * Kernel datapath runs the Rocky 9.8 `5.14.0-*.el9_8` OVS module (an OCP
   node runs RHCOS's kernel) — userspace/OVN versions are identical; the
   pipeline stages under test are the same.

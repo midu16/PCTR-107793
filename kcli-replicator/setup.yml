@@ -1,0 +1,197 @@
+---
+# kcli-replicator/setup.yml — PCTR-107793 replication prerequisites.
+#
+# Run ON THE KCLI HYPERVISOR, from this directory:
+#
+#     sudo dnf install -y ansible-core     # one-time bootstrap
+#     cd kcli-replicator && ansible-playbook setup.yml
+#
+# Idempotent: safe to re-run at any time. Prepares, in order:
+#   1. hardware checks: hardware virtualization, CPUs, RAM, pool disk space
+#   2. packages: KVM/libvirt, podman, genisoimage (kcli seed ISOs), tools
+#   3. kcli itself (karmab:kcli copr)
+#   4. libvirtd enabled+running, 'default' storage pool active
+#   5. an SSH keypair for the invoking user (kcli injects it into the VMs)
+#   6. Rocky Linux 9.8 GenericCloud image, sha256-verified, placed in the
+#      'default' pool as rocky98.qcow2 (what plan/plan.yml references)
+#   7. the OpenShift 4.20.52 ovn-kubernetes image tar (ovnkube-image-prep.sh)
+#   8. plan payload assembly (plan/files/traffic_gen.py)
+#   9. egress checks (dl.rockylinux.org, quay.io) and final verification
+#
+# After this playbook: kcli-replicator/deploy.sh builds the 2-VM
+# environment (it opens/closes firewalld port 8000 itself).
+- name: PCTR-107793 kcli-replicator prerequisites
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+  vars:
+    repo_root: "{{ playbook_dir | dirname }}"
+    pool_name: default
+    image_basename: rocky98.qcow2
+    image_url: https://dl.rockylinux.org/vault/rocky/9.8/images/x86_64/Rocky-9-GenericCloud-Base-9.8-20260525.0.x86_64.qcow2
+    image_sha256: 92c206cc6f790c61583247eefe87890f8828420662c17cacf247cec78ab4eec8
+    ovnkube_version: "4.20.52"
+    min_free_pool_gb: 20
+    min_ram_gb: 16
+    kcli_user: "{{ ansible_env.SUDO_USER | default(ansible_user_id) }}"
+
+  tasks:
+    - name: hardware virtualization present
+      ansible.builtin.stat:
+        path: /dev/kvm
+      register: kvm_dev
+    - name: assert hardware virtualization
+      ansible.builtin.assert:
+        that: kvm_dev.stat.exists
+        fail_msg: "No /dev/kvm — enable VT-x/AMD-V in the BIOS (nested VMs are not needed, KVM is)."
+
+    - name: enough CPUs (2 VMs x 4 vCPU + hypervisor)
+      ansible.builtin.assert:
+        that: ansible_facts.processor_vcpus | int >= 8
+        fail_msg: "Need >= 8 vCPUs, found {{ ansible_facts.processor_vcpus }}"
+
+    - name: enough RAM
+      ansible.builtin.assert:
+        that: (ansible_facts.memtotal_mb | int / 1024) >= min_ram_gb
+        fail_msg: "Need >= {{ min_ram_gb }} GB RAM, found {{ (ansible_facts.memtotal_mb | int / 1024) | round(1) }} GB"
+
+    - name: install packages
+      ansible.builtin.dnf:
+        name:
+          - libvirt
+          - libvirt-daemon-kvm
+          - qemu-kvm
+          - podman
+          - genisoimage
+          - git
+          - curl
+          - python3-libvirt
+          - dnf-plugins-core
+        state: present
+
+    - name: enable kcli copr repository
+      ansible.builtin.command: dnf copr enable -y karmab/kcli
+      args:
+        creates: /etc/yum.repos.d/_copr:copr.fedorainfracloud.org:karmab:kcli.repo
+
+    - name: install kcli
+      ansible.builtin.dnf:
+        name: kcli
+        state: present
+
+    - name: libvirtd enabled and running
+      ansible.builtin.systemd:
+        name: libvirtd
+        state: started
+        enabled: true
+
+    - name: storage pool {{ pool_name }} active and autostarted
+      ansible.builtin.shell: |
+        virsh pool-info {{ pool_name }} | grep -q "active" || virsh pool-start {{ pool_name }}
+        virsh pool-autostart {{ pool_name }} || true
+      changed_when: false
+
+    - name: discover {{ pool_name }} pool path
+      ansible.builtin.command: virsh pool-dumpxml {{ pool_name }}
+      register: pool_xml
+      changed_when: false
+    - name: set pool facts
+      ansible.builtin.set_fact:
+        pool_dir: "{{ pool_xml.stdout | regex_search('<path>[^<]+</path>') | regex_replace('</?path>') }}"
+
+    - name: enough free space in the pool ({{ pool_dir }})
+      ansible.builtin.command: df -BG --output=avail {{ pool_dir }}
+      register: pool_free
+      changed_when: false
+    - name: set free-space fact
+      ansible.builtin.set_fact:
+        pool_free_gb: "{{ pool_free.stdout_lines[1] | regex_replace('[^0-9]') | int }}"
+    - name: assert free space
+      ansible.builtin.assert:
+        that: pool_free_gb | int >= min_free_pool_gb
+        fail_msg: "Need >= {{ min_free_pool_gb }} GB free in {{ pool_dir }}, found {{ pool_free_gb }} GB"
+
+    - name: ssh keypair for {{ kcli_user }} (kcli injects it into the VMs)
+      ansible.builtin.file:
+        path: "/home/{{ kcli_user }}/.ssh"
+        state: directory
+        mode: "0700"
+        owner: "{{ kcli_user }}"
+        group: "{{ kcli_user }}"
+      when: kcli_user != 'root'
+    - name: generate ed25519 key if missing
+      ansible.builtin.command: ssh-keygen -t ed25519 -N "" -f "/home/{{ kcli_user }}/.ssh/id_ed25519"
+      args:
+        creates: "/home/{{ kcli_user }}/.ssh/id_ed25519"
+      become_user: "{{ kcli_user }}"
+      when: kcli_user != 'root'
+
+    - name: Rocky 9.8 GenericCloud image in the pool (sha256-verified)
+      ansible.builtin.get_url:
+        url: "{{ image_url }}"
+        dest: "{{ pool_dir }}/{{ image_basename }}"
+        checksum: "sha256:{{ image_sha256 }}"
+        mode: "0644"
+
+    - name: refresh pool so kcli sees the volume
+      ansible.builtin.command: virsh pool-refresh {{ pool_name }}
+      changed_when: false
+
+    - name: OpenShift 4.20.52 ovn-kubernetes artifact
+      ansible.builtin.stat:
+        path: "{{ repo_root }}/kcli-replicator/artifacts/ovnkube-{{ ovnkube_version }}.tar"
+      register: ovnk_artifact
+    - name: fetch artifact via ovnkube-image-prep.sh
+      ansible.builtin.command: "{{ repo_root }}/kcli-replicator/ovnkube-image-prep.sh"
+      args:
+        creates: "{{ repo_root }}/kcli-replicator/artifacts/ovnkube-{{ ovnkube_version }}.tar"
+      when: not ovnk_artifact.stat.exists
+
+    - name: assemble plan payload (traffic_gen.py)
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/traffic_gen.py"
+        dest: "{{ repo_root }}/kcli-replicator/plan/files/traffic_gen.py"
+        remote_src: true
+        mode: "0644"
+
+    - name: egress check - dl.rockylinux.org
+      ansible.builtin.uri:
+        url: https://dl.rockylinux.org
+        status_code: [200, 301, 302]
+      failed_when: false
+      register: egress_rocky
+    - name: egress check - quay.io
+      ansible.builtin.uri:
+        url: https://quay.io/v2/
+        status_code: [200, 401]
+      failed_when: false
+      register: egress_quay
+    - name: egress notes
+      ansible.builtin.debug:
+        msg:
+          - "dl.rockylinux.org -> {{ egress_rocky.status | default('unreachable') }}"
+          - "quay.io -> {{ egress_quay.status | default('unreachable') }}"
+          - "(if unreachable: the image/artifact fetch above will have failed — check proxy/egress)"
+
+    - name: final verification
+      block:
+        - name: kcli answers
+          ansible.builtin.command: kcli version
+          changed_when: false
+          register: kcli_v
+        - name: volume registered
+          ansible.builtin.command: virsh vol-info --pool {{ pool_name }} {{ image_basename }}
+          changed_when: false
+        - name: plan references the prepared image
+          ansible.builtin.command: 'grep -q "image: {{ image_basename }}" {{ repo_root }}/kcli-replicator/plan/plan.yml' 
+          changed_when: false
+        - name: prerequisite summary
+          ansible.builtin.debug:
+            msg:
+              - "OK: {{ kcli_v.stdout_lines[0] | default('kcli') }}"
+              - "OK: pool {{ pool_name }} at {{ pool_dir }} ({{ pool_free_gb }} GB free) has {{ image_basename }}"
+              - "OK: artifacts/ovnkube-{{ ovnkube_version }}.tar ready"
+              - "OK: plan/files/ assembled"
+              - ""
+              - "Next: kcli-replicator/deploy.sh   (2 VMs + OVN topology + verification)"

@@ -49,7 +49,7 @@ echo "== creating kcli plan $PLAN =="
 kcli delete plan "$PLAN" -y >/dev/null 2>&1 || true
 cd "$KDIR/plan" && kcli create plan -f "$KDIR/plan/plan.yml" "$PLAN"
 
-vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 root@"$1" "${@:2}"; }
+vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 root@"$1" "${@:2}"; }
 
 for ip in $NODE1 $NODE2; do
   echo "== waiting for node $ip =="

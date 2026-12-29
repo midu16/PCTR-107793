@@ -12,7 +12,7 @@
 #   kcli-replicator/deploy.sh
 
 parameters:
-  image: rocky98
+  image: rocky98.qcow2
   numcpus: 4
   memory: 8192
   node1_ip: 192.168.126.11
