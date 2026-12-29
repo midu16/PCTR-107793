@@ -13,23 +13,38 @@ exercise (`docs/replication-report.md` §3).
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph node1 ["pctr-node1 — central (192.168.126.11)"]
+        direction TB
+        podA["pod netns 10.128.1.5"] --- vethA["veth (MTU 1400)"] --- brint1["br-int (ovn-controller)"] --- lsA["ls-a 10.128.1.0/24"]
+        daemons1["ovsdb-server · ovs-vswitchd · ovn-controller<br/>OVN NB+SB ovsdb-server · ovn-northd"]
+    end
+    subgraph node2 ["pctr-node2 — chassis (192.168.126.12)"]
+        direction TB
+        podB["pod netns 10.128.2.5"] --- vethB["veth (MTU 1400)"] --- brint2["br-int (ovn-controller)"] --- lsB["ls-b 10.128.2.0/24"]
+        daemons2["ovsdb-server · ovs-vswitchd · ovn-controller"]
+    end
+    router["pctr-router — distributed L3<br/>10.128.1.1 / 10.128.2.1"]
+    underlay[("underlay pctr-underlay<br/>192.168.126.0/24 · NAT")]
+    lsA --- router --- lsB
+    node1 -. geneve .- underlay
+    underlay -. geneve .- node2
 ```
-        underlay: pctr-underlay (kcli network, 192.168.126.0/24, NAT)
 
-  +--------------------------- pctr-node1 (central) ---------------------------+
-  |  "pod" netns 10.128.1.5                                                    |
-  |      | veth (MTU 1400)                                                     |
-  |  br-int (ovn-controller) ---- ls-a 10.128.1.0/24 ----\                     |
-  |  ovsdb-server, ovs-vswitchd, ovn-controller          +-- pctr-router       |
-  |  OVN NB+SB ovsdb-server, ovn-northd                 /      (routed L3)     |
-  +-----------------------------------------------------|----------------------+
-                     geneve (underlay 192.168.126.11 <-> .12)
-  +-----------------------------------------------------|----------------------+
-  |  br-int (ovn-controller) ---- ls-b 10.128.2.0/24 ----/                     |
-  |      | veth (MTU 1400)                                                     |
-  |  "pod" netns 10.128.2.5                                                    |
-  |  ovsdb-server, ovs-vswitchd, ovn-controller            pctr-node2 (chassis)|
-  +----------------------------------------------------------------------------+
+Per-packet path the claim exercises (every egress packet):
+
+```mermaid
+flowchart LR
+    send["pod-a sendto()<br/>high-rate UDP"] --> ct["ovs_ct: conntrack+nat<br/>(stateful ACL zone)"]
+    ct --> lookup["masked_flow_lookup<br/>~1.9 masks per packet"]
+    lookup --> geneve["geneve encap<br/>cross-chassis, port 6081"]
+    geneve --> decap["pod-b side: decap + ct"]
+    decap --> deliver["netfilter → pod socket<br/>or RcvbufErrors drop"]
+    send -.-> si["softirq on the sendto() CPU<br/>(high %si, app CPU stays low)"]
+    ct -.-> si
+    lookup -.-> si
+    geneve -.-> si
 ```
 
 * **Guests:** 2 × Rocky Linux 9.8 (GenericCloud, `5.14.0-*.el9_8` kernel) —

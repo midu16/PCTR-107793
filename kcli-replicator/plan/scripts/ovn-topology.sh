@@ -2,9 +2,14 @@
 # PCTR-107793 — OVN logical topology. Runs on the central node once both
 # chassis are registered, and builds an OVN-Kubernetes-shaped fabric:
 #
-#   ls-a (10.128.1.0/24, node1 "pods")  \
-#                                       +-- pctr-router (distributed L3)
-#   ls-b (10.128.2.0/24, node2 "pods")  /
+# ```mermaid
+# flowchart LR
+#     podA["pod-a<br/>10.128.1.5"] --- lsA["ls-a<br/>10.128.1.0/24 (node1)"]
+#     podB["pod-b<br/>10.128.2.5"] --- lsB["ls-b<br/>10.128.2.0/24 (node2)"]
+#     router["pctr-router<br/>10.128.1.1 / 10.128.2.1"]
+#     lsA --- router --- lsB
+#     lsA x geneve x lsB
+# ```
 #
 # Stateful ACLs (allow-related) mirror OVN-Kubernetes' default per-port
 # ACLs, so every packet walks ct(commit) -> recirc -> masked lookup.
@@ -16,7 +21,8 @@
 set -euo pipefail
 CENTRAL=$1; VER=$2
 IMG="localhost/ovnkube:${VER}"
-# (the image has an ENTRYPOINT; override it with the ovn ctl binaries)
+# (the image has an ENTRYPOINT; override it with the ovn ctl binaries,
+#  and run privileged: SELinux enforcing + the ovnkube-node pod model)
 nb(){ podman run --rm --privileged --net=host --entrypoint /usr/bin/ovn-nbctl "$IMG" --db=tcp:${CENTRAL}:6641 "$@"; }
 sb(){ podman run --rm --privileged --net=host --entrypoint /usr/bin/ovn-sbctl "$IMG" --db=tcp:${CENTRAL}:6642 "$@"; }
 
@@ -46,9 +52,9 @@ nb lsp-set-options rtob-p router-port=rtob
 nb lsp-set-addresses rtob-p router
 
 nb --may-exist lsp-add ls-a pod-a
-nb lsp-set-addresses pod-a 02:ac:10:01:00:05 10.128.1.5
+nb lsp-set-addresses pod-a "02:ac:10:01:00:05 10.128.1.5"
 nb --may-exist lsp-add ls-b pod-b
-nb lsp-set-addresses pod-b 02:ac:10:02:00:05 10.128.2.5
+nb lsp-set-addresses pod-b "02:ac:10:02:00:05 10.128.2.5"
 
 # stateful ACLs on both switches, both directions (=> ct in the datapath)
 for sw in ls-a ls-b; do
