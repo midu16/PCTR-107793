@@ -1,0 +1,77 @@
+# PCTR-107793 — 2-node OVN replication environment on kcli.
+#
+# Two Rocky Linux 9.8 VMs on a dedicated underlay network, each running the
+# exact OVN-Kubernetes components of the OpenShift 4.20.52 release payload
+# (see ../component-provenance.md). pctr-node1 hosts the OVN central
+# databases (NB + SB) and ovn-northd; both nodes run ovsdb-server,
+# ovs-vswitchd and ovn-controller as privileged containers driving the
+# guest kernel's OVS module — the same deployment model as the ovnkube pod
+# on an OpenShift node, minus the Kubernetes glue.
+#
+# Deploy from the kcli hypervisor:
+#   kcli-replicator/deploy.sh
+
+parameters:
+  image: rocky98
+  numcpus: 4
+  memory: 8192
+  node1_ip: 192.168.126.11
+  node2_ip: 192.168.126.12
+  netmask: 24
+  gateway: 192.168.126.1
+  http_repo: http://192.168.126.1:8000
+  ovnkube_version: 4.20.52
+
+pctr-underlay:
+  type: network
+  cidr: 192.168.126.0/24
+  dhcp: true
+  nat: true
+  domain: pctr.lab
+
+pctr-node1:
+  image: {{ image }}
+  memory: {{ memory }}
+  numcpus: {{ numcpus }}
+  nets:
+    - name: pctr-underlay
+      ip: {{ node1_ip }}
+      netmask: {{ netmask }}
+      gateway: {{ gateway }}
+  files:
+    - path: /root/pctr/node-setup.sh
+      origin: scripts/node-setup.sh
+      mode: 700
+    - path: /root/pctr/ovn-topology.sh
+      origin: scripts/ovn-topology.sh
+      mode: 700
+    - path: /root/pctr/pod-setup.sh
+      origin: scripts/pod-setup.sh
+      mode: 700
+    - path: /root/pctr/traffic_gen.py
+      origin: files/traffic_gen.py
+      mode: 644
+  cmds:
+    - bash /root/pctr/node-setup.sh central {{ node1_ip }} {{ node2_ip }} {{ gateway }} {{ http_repo }} {{ ovnkube_version }}
+
+pctr-node2:
+  image: {{ image }}
+  memory: {{ memory }}
+  numcpus: {{ numcpus }}
+  nets:
+    - name: pctr-underlay
+      ip: {{ node2_ip }}
+      netmask: {{ netmask }}
+      gateway: {{ gateway }}
+  files:
+    - path: /root/pctr/node-setup.sh
+      origin: scripts/node-setup.sh
+      mode: 700
+    - path: /root/pctr/pod-setup.sh
+      origin: scripts/pod-setup.sh
+      mode: 700
+    - path: /root/pctr/traffic_gen.py
+      origin: files/traffic_gen.py
+      mode: 644
+  cmds:
+    - bash /root/pctr/node-setup.sh chassis {{ node2_ip }} {{ node1_ip }} {{ gateway }} {{ http_repo }} {{ ovnkube_version }}
