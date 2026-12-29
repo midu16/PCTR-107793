@@ -17,7 +17,10 @@ spec:
     spec:
       containers:
         - name: server
-          image: REGISTRY_PLACEHOLDER/pctr107793-replicator:latest
+          # Cluster adaptation: no reachable registry for a custom build, but
+          # the node caches this Python image (IfNotPresent -> no pull).
+          # The scripts come from the pctr-scripts ConfigMap at /app.
+          image: registry.redhat.io/ubi9/python-311:latest
           imagePullPolicy: IfNotPresent
           command: ["python3", "/app/traffic_gen.py"]
           envFrom:
@@ -41,6 +44,14 @@ spec:
             limits:
               cpu: "4"
               memory: "1Gi"
+          volumeMounts:
+            - name: scripts
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: pctr-scripts
 ---
 # Headless service: DNS resolves to the server POD IP, so senders talk
 # pod-to-pod through the OVN datapath (not a service VIP / SNAT path).

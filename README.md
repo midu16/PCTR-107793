@@ -26,11 +26,36 @@ traffic is pod-to-pod through the OVN datapath (not a service VIP/SNAT path).
 
 ## Build & deploy
 
+Two delivery modes, pick per cluster:
+
+**No-registry mode (current cluster — `spoke.frntdeu1`, single-node OCP
+5.0.0-ec.6):** the cluster has no registry a custom image could be pushed
+to, but the node already caches `registry.redhat.io/ubi9/python-311:latest`.
+The deployments run that cached image (`imagePullPolicy: IfNotPresent` →
+zero pulls) and mount `traffic_gen.py` / `node_tracer.py` from the
+`pctr-scripts` ConfigMap. `./repro.sh deploy` regenerates that ConfigMap
+from the `.py` sources, so editing the scripts and re-deploying ships the
+new code — no build/push step at all:
+
+```bash
+./repro.sh deploy                        # ns + config + scripts + server + senders
+./repro.sh tracer                        # node probe (grants privileged SCC to its own SA)
+./repro.sh fault                         # start the load, TTL=255
+```
+
+**Registry mode (any other cluster):** build + push the image, which bakes
+the registry into the manifests:
+
 ```bash
 ./repro.sh build quay.io/YOUR_ORG        # build + push, bakes registry into manifests
 ./repro.sh deploy                        # ns + config + server + senders
 ./repro.sh tracer                        # optional: node probe (grant hostPID/privileged SCC first)
 ```
+
+Results from the runs on the current cluster: `docs/replication-report.md`
+(element-by-element replication of the mechanism described above, with the
+concentrated single-CPU evidence) and `evidence-RESULTS.md` (fan-in
+fault/baseline comparison + the TTL megaflow analysis).
 
 ## Run the two conditions
 
@@ -61,8 +86,26 @@ same-node still shows the OVS/conntrack mask-walk cost.
 
 ## Tuning the load
 
-`20-configmap.yaml`:
-- `RATE_PPS` — packets/sec per sender pod (raise to saturate the target CPU).
+Two load profiles, selected with `./repro.sh`:
+
+- `./repro.sh fanin` (**default**, what `deploy` starts): 8 sender pods ×
+  6 threads at `RATE_PPS=150000` per pod — fan-in load that spreads the
+  OVS/softirq cost across all node CPUs. Good for aggregate-throughput
+  symptoms (drops at low reported CPU) and for saturating a small node.
+- `./repro.sh single` (**concentrated**): 1 sender pod × 1 thread with
+  `RATE_PPS=0` (unpaced `sendto` loop) and `PIN=1` (thread pinned to one
+  CPU, because per-packet OVS softirq runs on the CPU that called
+  `sendto()` — without pinning CFS migrates the thread and the softirq
+  load wanders). All egress leaves one thread on one CPU, so the entire
+  per-packet OVS pipeline cost lands in softirq on that single CPU —
+  the "one CPU saturates (high %si) while the container's reported CPU
+  stays low" signature. Best for the per-CPU softirq evidence.
+
+`fault`/`baseline` only switch the TTL and roll the pods; they keep
+whichever load profile is currently in `20-configmap.yaml`.
+
+`20-configmap.yaml` knobs:
+- `RATE_PPS` — packets/sec per sender pod (0 = unpaced busy loop).
 - `SRC_PORT_COUNT` — source ports per pod (fan-in → conntrack entries).
 - `SEND_THREADS` — worker threads per pod for PPS headroom (Python is
   single-core-bound; raise this or the sender replica count for more PPS).
@@ -86,7 +129,9 @@ same-node still shows the OVS/conntrack mask-walk cost.
 
 - `traffic_gen.py` — server/sender
 - `node_tracer.py` — /proc softirq probe
-- `Dockerfile` — UBI9 + python3
-- `10-namespace.yaml`, `20-configmap.yaml`, `30-server.yaml`, `40-sender.yaml`, `50-node-tracer.yaml`
-- `repro.sh` — build/deploy/fault/baseline/clean
+- `Dockerfile` — UBI9 + python3 (registry mode)
+- `10-namespace.yaml`, `20-configmap.yaml`, `25-scripts-cm.yaml`, `30-server.yaml`, `40-sender.yaml`, `50-node-tracer.yaml`
+- `repro.sh` — build/deploy/tracer/single/fanin/fault/baseline/clean
 - `collect.sh` — evidence capture
+- `docs/replication-report.md` — element-by-element replication of the described mechanism
+- `evidence-RESULTS.md` — fan-in fault/baseline findings on the current cluster

@@ -8,6 +8,17 @@
 # Requires hostPID -> deploy under the 'privileged' SCC (or grant hostPID):
 #   oc adm policy add-scc-capability restricted hostPID   # if you must stay on restricted
 # or temporarily use:  oc adm policy add-scc-to-group system:serviceaccount:pctr-107793:default privileged
+# ServiceAccount for the tracer: hostNetwork/hostPID/runAsUser=0 are not
+# allowed under the default 'restricted' SCC. Grant 'privileged' to this SA
+# only, so the server/sender pods stay under 'restricted':
+#   oc adm policy add-scc-to-user privileged -z pctr-node-tracer -n pctr-107793
+# (repro.sh tracer does this automatically.)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pctr-node-tracer
+  namespace: pctr-107793
+---
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -24,11 +35,14 @@ spec:
       labels:
         app: pctr-node-tracer
     spec:
+      serviceAccountName: pctr-node-tracer
       hostNetwork: true
       hostPID: true
       containers:
         - name: tracer
-          image: REGISTRY_PLACEHOLDER/pctr107793-replicator:latest
+          # Cluster adaptation: node-cached Python image + scripts from the
+          # pctr-scripts ConfigMap (no registry needed for a custom build).
+          image: registry.redhat.io/ubi9/python-311:latest
           imagePullPolicy: IfNotPresent
           command: ["python3", "/app/node_tracer.py"]
           env:
@@ -41,8 +55,14 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: scripts
+              mountPath: /app
+              readOnly: true
       volumes:
         - name: data
           hostPath:
             path: /var/lib/pctr-107793-tracer
             type: DirectoryOrCreate
+        - name: scripts
+          configMap:
+            name: pctr-scripts

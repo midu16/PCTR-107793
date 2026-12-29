@@ -42,6 +42,9 @@ SRC_PORT_COUNT = int(os.getenv("SRC_PORT_COUNT", "21"))
 RATE_PPS = float(os.getenv("RATE_PPS", "50000"))
 SEND_THREADS = int(os.getenv("SEND_THREADS", "1"))
 DURATION = int(os.getenv("DURATION", "0"))    # 0 = run forever
+PIN = os.getenv("PIN", "0") == "1"            # 1 = pin to the current CPU: keeps the
+                                              # softirq for our egress on ONE CPU so the
+                                              # single-CPU %si signature is stable
 
 _running = True
 def _stop(signum, frame):
@@ -49,6 +52,24 @@ def _stop(signum, frame):
     _running = False
 signal.signal(signal.SIGTERM, _stop)
 signal.signal(signal.SIGINT, _stop)
+
+
+def pin_to_current_cpu():
+    """Pin the process to the CPU it is currently running on.
+
+    Per-packet OVS processing for our egress runs in NET_RX softirq on the
+    CPU that executed sendto(). Left unpinned, the scheduler migrates the
+    thread and the softirq load wanders across CPUs; pinning keeps it on
+    one CPU so the saturation signature is stable and visible.
+    """
+    try:
+        with open("/proc/self/stat") as f:
+            parts = f.read().split()
+        cpu = int(parts[38])           # field 39 (0-indexed 38) = last CPU
+        os.sched_setaffinity(0, {cpu})
+        print(f"pinned to CPU {cpu}", flush=True)
+    except (OSError, ValueError, IndexError) as e:
+        print(f"pin failed: {e}", flush=True)
 
 
 def resolve(host):
@@ -71,6 +92,8 @@ def build_ip_header(src, dst, ttl, total_len):
 
 
 def run_server():
+    if PIN:
+        pin_to_current_cpu()
     if RAW:
         # Faithful path: app writes its own IP header -> controls TTL exactly.
         raw = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_RAW)
@@ -152,6 +175,8 @@ PAYLOAD = b"X" * PKT_SIZE
 
 
 def run_sender():
+    if PIN:
+        pin_to_current_cpu()
     # If TARGET is a bare service name, expand to a cluster FQDN using the
     # pod's own namespace (namespace-portable via the downward API).
     ns = os.getenv("NAMESPACE", "")
@@ -171,7 +196,8 @@ def run_sender():
         sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         socks.append(sk)
     print(f"[sender] -> {dst} ports {SRC_PORT_COUNT} threads {SEND_THREADS} "
-          f"rate {RATE_PPS} pps (pod) pkt {PKT_SIZE}B", flush=True)
+          f"rate {('%g pps' % RATE_PPS) if RATE_PPS > 0 else 'UNLIMITED'} "
+          f"pkt {PKT_SIZE}B", flush=True)
     stop_at = time.time() + DURATION if DURATION else 0
     per_thread = RATE_PPS / SEND_THREADS
     counts = []

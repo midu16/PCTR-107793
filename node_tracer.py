@@ -44,13 +44,18 @@ def read_cpu():
 
 
 def read_softirqs():
-    """Return {cpu_name: {label: value}} from /proc/softirqs."""
+    """Return {cpu_name: {label: value}} from /proc/softirqs.
+
+    Keys are normalized to lowercase: /proc/softirqs spells the per-CPU
+    columns "CPU0 CPU1 ..." while /proc/stat uses "cpu0 cpu1 ...", and both
+    are consumed by the same loop in main().
+    """
     out = {}
     with open("/proc/softirqs") as f:
         rows = [l.split() for l in f if l.strip()]
     if not rows:
         return out
-    header = rows[0]  # CPU0 CPU1 ...
+    header = [h.lower() for h in rows[0]]  # CPU0 -> cpu0
     for row in rows[1:]:
         label = row[0].rstrip(":")
         vals = row[1:]

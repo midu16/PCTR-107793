@@ -24,10 +24,22 @@ data:
 
   # Sender load: packets/sec PER sender pod, number of distinct source ports
   # (fan-in -> conntrack entries), and worker threads per pod for PPS headroom.
-  RATE_PPS: "50000"
+  # These are the FAN-IN profile defaults (8 sender pods x 6 threads spread
+  # the softirq across all node CPUs). For the single-CPU saturation
+  # signature run './repro.sh single' (1 pod x 1 thread x RATE_PPS=0, i.e. an
+  # unpaced sendto loop). Python's sleep()-based rate limiter tops out
+  # ~15-20k pps per thread, so SEND_THREADS is the real PPS knob; RATE_PPS=0
+  # removes the limiter entirely.
+  RATE_PPS: "0"
   SRC_PORT_BASE: "30000"
   SRC_PORT_COUNT: "21"
-  SEND_THREADS: "2"
+  SEND_THREADS: "1"
+
+  # 1 = pin the workload to its current CPU. Per-packet OVS processing for
+  # egress runs in softirq ON THE CPU THAT CALLED sendto(); without pinning
+  # the scheduler migrates the thread and the softirq load wanders. Used by
+  # './repro.sh single' so the single-CPU saturation signature is stable.
+  PIN: "1"
 
   # 0 = run until deleted.
   DURATION: "0"
