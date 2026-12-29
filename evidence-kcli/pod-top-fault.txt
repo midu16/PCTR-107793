@@ -1,0 +1,4 @@
+sender (node1 pod netns):
+  22826   0 99.4 10004 python3 /root/pctr/traffic_gen.py
+server (node2 pod netns):
+  18654   1 95.6  9524 python3 /root/pctr/traffic_gen.py

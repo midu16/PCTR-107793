@@ -67,6 +67,8 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `setup.yml` | Ansible playbook: all hypervisor prerequisites (Step 0), idempotent |
+| `capture-evidence-kcli.sh` | captures `../evidence-kcli/` in the `evidence-single/` section layout (fault + baseline) |
+| [`../evidence-kcli/`](../evidence-kcli/) | paired 60 s window evidence for both profiles + `RESULTS.md` — **including the packet-drop analysis** |
 | `findings.md` | **the replication findings** — claim-by-claim evidence, TTL result, comparison vs the OCP run |
 | `plan/plan.yml` | the kcli plan: `pctr-underlay` network + `pctr-node1`/`pctr-node2` VMs, their files and first-boot commands |
 | `plan/scripts/node-setup.sh` | per-node prep: packages, OVS kernel module, 4.20.52 image load, DBs, one systemd unit per daemon, OVN integration IDs |

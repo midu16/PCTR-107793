@@ -1,0 +1,84 @@
+=== NODE_TS_START ===
+2026-12-29T23:42:43Z
+=== OVS_DP_SHOW_1 ===
+system@ovs-system:
+  lookups: hit:23300903 missed:7018 lost:0
+  flows: 5
+  masks: hit:23321533 total:5 hit/pkt:1.00
+  cache: hit:23299566 hit-rate:99.96%
+  caches:
+    masks-cache: size:256
+  port 0: ovs-system (internal)
+  port 1: br-int (internal)
+  port 2: genev_sys_6081 (geneve: packet_type=ptap)
+  port 3: veth-host
+=== SOFTIRQ_SNAP1 ===
+                    CPU0       CPU1       CPU2       CPU3       
+          HI:          0          0          1          0
+       TIMER:      43216      40773      43976      25026
+      NET_TX:          7          0          1          0
+      NET_RX:    1970694    1194327    3572046    2036805
+       BLOCK:       3134       5467       5989       5522
+    IRQ_POLL:          0          0          0          0
+     TASKLET:          9         34         32         10
+       SCHED:      56394      45070      44562      28870
+     HRTIMER:          0          0       1677          0
+         RCU:      78613      66141     148630      75963
+=== STAT_SNAP1 ===
+cpu  14980 159 10387 573395 52598 0 20253 2394 0 0
+cpu0 3573 41 3194 146180 11348 0 4510 522 0 0
+cpu1 2311 43 2007 143167 16143 0 1235 822 0 0
+cpu2 5682 35 1615 137214 14535 0 9948 564 0 0
+cpu3 3413 40 3569 146832 10572 0 4558 485 0 0
+=== NF_CT_1 ===
+70
+=== PY_PROCS_1 ===
+  18654   1 83.8 python3 /root/pctr/traffic_gen.py
+=== RPS_CPUS ===
+/sys/class/net/br-int/queues/rx-0/rps_cpus 0
+/sys/class/net/eth0/queues/rx-0/rps_cpus 0
+/sys/class/net/genev_sys_6081/queues/rx-0/rps_cpus 0
+/sys/class/net/lo/queues/rx-0/rps_cpus 0
+/sys/class/net/ovs-system/queues/rx-0/rps_cpus 0
+/sys/class/net/veth-host/queues/rx-0/rps_cpus 0
+=== NODE_TS_END ===
+2026-12-29T23:43:51Z
+=== OVS_DP_SHOW_2 ===
+system@ovs-system:
+  lookups: hit:31075527 missed:7019 lost:0
+  flows: 4
+  masks: hit:31096413 total:4 hit/pkt:1.00
+  cache: hit:31074022 hit-rate:99.97%
+  caches:
+    masks-cache: size:256
+  port 0: ovs-system (internal)
+  port 1: br-int (internal)
+  port 2: genev_sys_6081 (geneve: packet_type=ptap)
+  port 3: veth-host
+=== SOFTIRQ_SNAP2 ===
+                    CPU0       CPU1       CPU2       CPU3       
+          HI:          0          0          1          0
+       TIMER:      47091      42327      59307      28281
+      NET_TX:          8          0          1          0
+      NET_RX:    1970694    2568712    5138059    2036806
+       BLOCK:       3143       5482       6060       5636
+    IRQ_POLL:          0          0          0          0
+     TASKLET:          9         43         32         10
+       SCHED:      61263      46223      52821      31608
+     HRTIMER:          0          0       1677          0
+         RCU:      82559      94249     183802      80405
+=== STAT_SNAP2 ===
+cpu  16597 159 12675 589845 52632 0 26711 2648 0 0
+cpu0 3608 41 3232 152873 11348 0 4513 606 0 0
+cpu1 3821 43 4161 143216 16143 0 4330 868 0 0
+cpu2 5732 35 1677 140238 14536 0 13307 623 0 0
+cpu3 3435 40 3603 153517 10603 0 4559 549 0 0
+=== NF_CT_2 ===
+77
+=== PY_PROCS_2 ===
+  18654   1 96.1 python3 /root/pctr/traffic_gen.py
+=== UDP_FLOWS ===
+recirc_id(0x32),tunnel(tun_id=0x3,src=192.168.126.11,dst=192.168.126.12,geneve({}{}),flags(+key)),in_port(2),ct_state(-new+est-rel-rpl-inv+trk),ct_mark(0/0x41),eth(src=02:ac:10:02:00:01,dst=02:ac:00:00:00:00/ff:ff:00:00:00:00),eth_type(0x0800),ipv4(frag=no), packets:3521707, bytes:4373960094, used:0.000s, actions:3
+recirc_id(0),tunnel(tun_id=0x3,src=192.168.126.11,dst=192.168.126.12,geneve({class=0x102,type=0x80,len=4,0x10002/0x7fffffff}),flags(+key)),in_port(2),eth(src=02:ac:10:02:00:01,dst=02:ac:00:00:00:00/ff:ff:00:00:00:00),eth_type(0x0800),ipv4(proto=17,frag=no),udp(src=16384/0xc000), packets:3521931, bytes:4374238302, used:0.000s, actions:ct(zone=4),recirc(0x32)
+recirc_id(0),in_port(3),eth(src=00:00:00:00:00:00/01:00:00:00:00:00,dst=02:ac:10:02:00:01),eth_type(0x0800),ipv4(proto=17,frag=no),udp(src=4096/0xf000), packets:1387244, bytes:1722957048, used:0.001s, actions:ct(zone=4),recirc(0x46)
+recirc_id(0x46),in_port(3),ct_state(-new+est-rel+rpl-inv+trk),ct_mark(0/0x41),eth(src=02:ac:10:02:00:05,dst=02:ac:10:02:00:01),eth_type(0x0800),ipv4(src=10.128.2.5,dst=10.128.1.5,proto=17,tos=0/0x3,ttl=255,frag=no),udp(src=4096/0xf000), packets:1387243, bytes:1722955806, used:0.001s, actions:ct_clear,set(tunnel(tun_id=0x2,src=192.168.126.12,dst=192.168.126.11,ttl=64,tp_dst=6081,geneve({class=0x102,type=0x80,len=4,0x10002}),flags(df|csum|key))),set(eth(src=02:ac:10:01:00:01,dst=02:ac:10:01:00:05)),set(ipv4(ttl=254)),2
