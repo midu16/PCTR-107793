@@ -1,0 +1,20 @@
+top - 23:36:22 up 21 min,  0 users,  load average: 0.93, 0.63, 0.83
+Tasks: 178 total,   2 running, 176 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  5.8 us, 10.1 sy,  0.0 ni, 50.7 id,  0.0 wa,  0.0 hi, 31.9 si,  1.4 st
+MiB Mem :   7681.0 total,   5367.7 free,    663.2 used,   1919.9 buff/cache
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   7017.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  18209 root      20   0   11716   9532   5300 R  93.8   0.1   1:20.54 python3
+  17074 root      20   0 1949848  57072  38628 S   6.2   0.7   0:02.67 podman
+  17199 root      20   0 2023580  56212  38332 S   6.2   0.7   0:02.67 podman
+  17377 root      20   0 1949848  54896  38268 S   6.2   0.7   0:02.64 podman
+  18509 root      20   0   10484   4176   3416 R   6.2   0.1   0:00.02 top
+      1 root      20   0  176968  19612  11340 S   0.0   0.2   0:05.16 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+

@@ -21,7 +21,7 @@ def num(s):
 def parse_softirqs(text):
     out = {}
     for line in text.splitlines():
-        m = re.match(r"(NET_RX|NET_TX):\s+(.*)", line)
+        m = re.match(r"\s*(NET_RX|NET_TX):\s+(.*)", line)
         if m:
             out[m.group(1)] = [int(x) for x in m.group(2).split()]
     return out
@@ -41,10 +41,14 @@ def parse_dpctl(text):
         out["lookups_hit"] = num(m.group(1))
         out["upcalls"] = num(m.group(2))      # missed = upcalls to ovs-vswitchd
         out["lost"] = num(m.group(3))
-    m = re.search(r"masks:\s*hit:([\d,.]+)\s*hit/pkt:([\d.]+)\s*lost:([\d,.]+)", text)
+    m = re.search(r"masks:\s*hit:([\d,.]+)\s*total:([\d,.]+)\s*hit/pkt:([\d.]+)", text)
     if m:
         out["mask_hit"] = num(m.group(1))
-        out["hit_per_pkt"] = float(m.group(2))
+        out["hit_per_pkt"] = float(m.group(3))
+    m = re.search(r"cache:\s*hit:([\d,.]+)\s*hit-rate:([\d.]+)%", text)
+    if m:
+        out["cache_hit"] = num(m.group(1))
+        out["cache_rate"] = float(m.group(2))
     return out
 
 def parse_snmp(text):
@@ -91,9 +95,10 @@ def main(d):
                 dlu = da.get("lookups_hit", 0) - db.get("lookups_hit", 0)
                 dmask = da.get("mask_hit", 0) - db.get("mask_hit", 0)
                 dup = da.get("upcalls", 0) - db.get("upcalls", 0)
-                print(f"[{node}] dpctl: flow lookups +{dlu:,.0f} "
-                      f"(~{dlu/WINDOW:,.0f}/s), mask walks +{dmask:,.0f} "
-                      f"({dmask/max(dlu,1):.2f} masks/lookup), upcalls(missed) +{dup:,.0f}")
+                dcache = da.get("cache_hit", 0) - db.get("cache_hit", 0)
+                print(f"[{node}] dpctl: flow lookups +{dlu:,.0f} (~{dlu/WINDOW:,.0f}/s), "
+                      f"mask-cache hits +{dcache:,.0f} ({100.0*dcache/max(dlu,1):.1f}% of lookups), "
+                      f"upcalls(missed) +{dup:,.0f}")
 
         sb_f, sa_f = os.path.join(d, f"{node}.snmp-before"), os.path.join(d, f"{node}.snmp-after")
         if os.path.exists(sb_f) and os.path.exists(sa_f):

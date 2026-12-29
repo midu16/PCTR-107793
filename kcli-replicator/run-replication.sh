@@ -24,7 +24,7 @@ KDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$KDIR/evidence-vm-$PROFILE"; rm -rf "$OUT"; mkdir -p "$OUT"
 NODE1=192.168.126.11
 NODE2=192.168.126.12
-vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 root@"$1" "${@:2}"; }
+vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 root@"$1" "${@:2}"; }
 snap(){ vssh "$1" "$2" > "$3"; }
 
 echo "== $PROFILE: TTL=$TTL threads=$THREADS rate=${RATE:-unlimited} window=${DUR}s =="
@@ -55,12 +55,11 @@ for n in 1 2; do
 done
 
 # 4. sender CPU accounting (reported CPU vs the actual state of its CPU)
-SENDER_PID=$(vssh "$NODE1" 'cat /root/pctr/sender.pid')
-snap "$NODE1" "ps -o pid,comm,pcpu,psr -p $SENDER_PID || true; grep -E '^cpu' /proc/stat | head -6" "$OUT/node1.sender-cpu"
+snap "$NODE1" "ps -o pid,comm,pcpu,psr -p \$(cat /root/pctr/sender.pid) || true; grep -E '^cpu' /proc/stat | head -6" "$OUT/node1.sender-cpu"
 
 # 5. stop the load and pull the logs
-vssh "$NODE1" 'pkill -f traffic_gen.py || true'
-vssh "$NODE2" 'pkill -f traffic_gen.py || true'
+vssh "$NODE1" 'pkill -f "[t]raffic_gen" || true'
+vssh "$NODE2" 'pkill -f "[t]raffic_gen" || true'
 sleep 2
 vssh "$NODE1" "tail -3 /root/pctr/sender-$PROFILE.log" > "$OUT/sender.log" || true
 vssh "$NODE2" "tail -3 /root/pctr/server-$PROFILE.log" > "$OUT/server.log" || true

@@ -1,0 +1,20 @@
+top - 23:32:48 up 18 min,  0 users,  load average: 1.02, 0.73, 0.92
+Tasks: 180 total,   2 running, 178 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  5.6 us, 13.3 sy,  0.0 ni, 50.0 id,  0.0 wa,  0.0 hi, 26.7 si,  4.4 st
+MiB Mem :   7681.0 total,   5361.6 free,    669.7 used,   1919.3 buff/cache
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   7011.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  17839 root      20   0   11716   9556   5320 R  63.6   0.1   1:21.03 python3
+     18 root      20   0       0      0      0 I   4.5   0.0   0:01.39 rcu_pre+
+     34 root      20   0       0      0      0 S   4.5   0.0   0:01.58 ksoftir+
+  18135 root      20   0   10484   4208   3452 R   4.5   0.1   0:00.08 top
+      1 root      20   0  176968  19612  11340 S   0.0   0.2   0:04.82 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     10 root      20   0       0      0      0 I   0.0   0.0   0:00.00 kworker+

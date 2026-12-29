@@ -1,0 +1,3 @@
+pinned to CPU 0
+[sender] -> ('10.128.2.5', 5000) ports 21 threads 1 rate UNLIMITED pkt 1200B
+[sender] sent 3409302 in 83.7s = 40709 pps

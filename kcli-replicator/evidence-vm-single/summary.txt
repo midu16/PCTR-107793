@@ -1,0 +1,19 @@
+== summary of evidence-vm-single ==
+
+[node1] NET_RX softirq delta over 60s (top CPUs):
+    cpu1: 2,596,046 events (~43,267/s)
+    cpu3: 1,214,533 events (~20,242/s)
+    cpu2: 1,121,483 events (~18,691/s)
+    total: 4,932,091 (~82,202/s) across 4 CPUs
+[node1] %softirq (top CPUs): cpu1=70.3%, cpu3=33.4%, cpu2=2.6%
+[node1] dpctl: flow lookups +8,326,641 (~138,777/s), mask-cache hits +8,326,242 (100.0% of lookups), upcalls(missed) +4
+[node1] Udp: InDatagrams 1 -> 1 (delta +0); OutDatagrams 432,502 -> 3,034,545 (delta +2,602,043); RcvbufErrors 262,015 -> 1,812,247 (delta +1,550,232)
+
+[node2] NET_RX softirq delta over 60s (top CPUs):
+    cpu3: 1,602,431 events (~26,707/s)
+    cpu2: 1,279,327 events (~21,322/s)
+    cpu1: 327,682 events (~5,461/s)
+    total: 3,209,440 (~53,491/s) across 4 CPUs
+[node2] %softirq (top CPUs): cpu3=53.8%, cpu2=53.4%, cpu1=3.5%
+[node2] dpctl: flow lookups +8,598,951 (~143,316/s), mask-cache hits +8,598,615 (100.0% of lookups), upcalls(missed) +264
+[node2] Udp: InDatagrams 309,476 -> 1,915,742 (delta +1,606,266); OutDatagrams 309,475 -> 1,915,741 (delta +1,606,266); RcvbufErrors 197,341 -> 1,296,787 (delta +1,099,446)

@@ -1,0 +1,11 @@
+system@ovs-system:
+  lookups: hit:10365040 missed:2989 lost:0
+  flows: 5
+  masks: hit:10376388 total:5 hit/pkt:1.00
+  cache: hit:10364451 hit-rate:99.97%
+  caches:
+    masks-cache: size:256
+  port 0: ovs-system (internal)
+  port 1: br-int (internal)
+  port 2: genev_sys_6081 (geneve: packet_type=ptap)
+  port 3: veth-host

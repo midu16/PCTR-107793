@@ -67,6 +67,7 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `setup.yml` | Ansible playbook: all hypervisor prerequisites (Step 0), idempotent |
+| `findings.md` | **the replication findings** — claim-by-claim evidence, TTL result, comparison vs the OCP run |
 | `plan/plan.yml` | the kcli plan: `pctr-underlay` network + `pctr-node1`/`pctr-node2` VMs, their files and first-boot commands |
 | `plan/scripts/node-setup.sh` | per-node prep: packages, OVS kernel module, 4.20.52 image load, DBs, one systemd unit per daemon, OVN integration IDs |
 | `plan/scripts/ovn-topology.sh` | logical fabric on the central node: switches, router, pod ports, stateful ACLs (waits for both chassis) |

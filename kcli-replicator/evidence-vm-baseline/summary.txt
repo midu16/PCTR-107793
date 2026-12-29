@@ -1,0 +1,19 @@
+== summary of /home/midu/PCTR-107793/kcli-replicator/evidence-vm-baseline ==
+
+[node1] NET_RX softirq delta over 60s (top CPUs):
+    cpu0: 2,648,634 events (~44,144/s)
+    cpu3: 1,175,385 events (~19,590/s)
+    cpu2: 1,045,059 events (~17,418/s)
+    total: 4,869,079 (~81,151/s) across 4 CPUs
+[node1] %softirq (top CPUs): cpu0=70.2%, cpu3=33.1%, cpu2=1.2%
+[node1] dpctl: flow lookups +8,323,448 (~138,724/s), mask-cache hits +8,323,154 (100.0% of lookups), upcalls(missed) +2
+[node1] Udp: InDatagrams 1 -> 1 (delta +0); OutDatagrams 3,860,213 -> 6,509,759 (delta +2,649,546); RcvbufErrors 2,294,470 -> 3,818,471 (delta +1,524,001)
+
+[node2] NET_RX softirq delta over 60s (top CPUs):
+    cpu0: 1,552,832 events (~25,881/s)
+    cpu2: 1,263,198 events (~21,053/s)
+    cpu1: 387,155 events (~6,453/s)
+    total: 3,203,185 (~53,386/s) across 4 CPUs
+[node2] %softirq (top CPUs): cpu0=53.9%, cpu2=53.3%, cpu1=2.9%
+[node2] dpctl: flow lookups +8,538,430 (~142,307/s), mask-cache hits +8,538,262 (100.0% of lookups), upcalls(missed) +2
+[node2] Udp: InDatagrams 2,362,066 -> 3,912,158 (delta +1,550,092); OutDatagrams 2,362,065 -> 3,912,157 (delta +1,550,092); RcvbufErrors 1,601,278 -> 2,750,213 (delta +1,148,935)
