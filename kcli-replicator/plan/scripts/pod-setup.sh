@@ -7,11 +7,12 @@
 set -euo pipefail
 VER=$1; IFACE=$2; POD_CIDR=$3; MAC=$4; ROUTER=$5; MTU=$6
 IMG="localhost/ovnkube:${VER}"
-ovs(){ podman run --rm --privileged --net=host \
+# (the image has an ENTRYPOINT; override it with the ovs-vsctl binary)
+ovs(){ podman run --rm --privileged --net=host --entrypoint /usr/bin/ovs-vsctl \
   -v /var/lib/openvswitch:/var/lib/openvswitch \
   -v /run/openvswitch:/run/openvswitch \
   -v /var/log/openvswitch:/var/log/openvswitch \
-  "$IMG" ovs-vsctl "$@"; }
+  "$IMG" "$@"; }
 
 ip netns add pod 2>/dev/null || true
 ip link del veth-host 2>/dev/null || true

@@ -8,6 +8,9 @@
 # containers driving the guest kernel's OVS module:
 #   central: ovsdb(conf) + ovsdb(NB) + ovsdb(SB) + ovn-northd + ovs-vswitchd + ovn-controller
 #   chassis: ovsdb(conf) + ovs-vswitchd + ovn-controller
+#
+# NOTE: the ovn-kubernetes image has an ENTRYPOINT (ovnkube.sh), so every
+# podman invocation MUST override --entrypoint with the daemon binary.
 set -euo pipefail
 
 ROLE=$1; MY_IP=$2; PEER_IP=$3; GW=$4; REPO=$5; VER=$6
@@ -42,12 +45,15 @@ log "fetching image from $REPO/ovnkube-$VER.tar"
 curl -sfL -o /root/ovnkube-$VER.tar "$REPO/ovnkube-$VER.tar"
 podman load -qi /root/ovnkube-$VER.tar
 rm -f /root/ovnkube-$VER.tar
+podman run --rm --entrypoint /usr/bin/ovs-vsctl "$IMG" --version >/dev/null 2>&1 \
+  || { log "FATAL: image sanity check failed (entrypoint/binary problem)"; exit 1; }
 
 # --- runtime dirs shared between containers and the host ----------------
 mkdir -p /var/lib/openvswitch /run/openvswitch /var/log/openvswitch
 
-# helper: one-shot command inside the 4.20.52 image, sharing runtime dirs
-helper(){ podman run --rm --net=host \
+# helper: one-shot command inside the 4.20.52 image, sharing runtime dirs.
+# $1 = absolute entrypoint binary, rest = its arguments.
+helper(){ local ep="$1"; shift; podman run --rm --net=host --entrypoint "$ep" \
   -v /var/lib/openvswitch:/var/lib/openvswitch \
   -v /run/openvswitch:/run/openvswitch \
   -v /var/log/openvswitch:/var/log/openvswitch \
@@ -55,11 +61,11 @@ helper(){ podman run --rm --net=host \
 
 # --- databases (idempotent) ---------------------------------------------
 if [ ! -f /var/lib/openvswitch/conf.db ]; then
-  helper ovsdb-tool create /var/lib/openvswitch/conf.db /usr/share/openvswitch/vswitch.ovsschema
+  helper /usr/bin/ovsdb-tool create /var/lib/openvswitch/conf.db /usr/share/openvswitch/vswitch.ovsschema
 fi
 if [ "$CENTRAL" = 1 ]; then
-  [ -f /var/lib/openvswitch/ovnnb_db.db ] || helper ovsdb-tool create /var/lib/openvswitch/ovnnb_db.db /usr/share/ovn/ovn-nb.ovsschema
-  [ -f /var/lib/openvswitch/ovnsb_db.db ] || helper ovsdb-tool create /var/lib/openvswitch/ovnsb_db.db /usr/share/ovn/ovn-sb.ovsschema
+  [ -f /var/lib/openvswitch/ovnnb_db.db ] || helper /usr/bin/ovsdb-tool create /var/lib/openvswitch/ovnnb_db.db /usr/share/ovn/ovn-nb.ovsschema
+  [ -f /var/lib/openvswitch/ovnsb_db.db ] || helper /usr/bin/ovsdb-tool create /var/lib/openvswitch/ovnsb_db.db /usr/share/ovn/ovn-sb.ovsschema
 fi
 
 # --- systemd units: one container per daemon ----------------------------
@@ -70,7 +76,7 @@ cat > /etc/systemd/system/pctr-ovsdb.service <<UNIT
 Description=PCTR ovsdb-server (Open_vSwitch conf.db)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovsdb --net=host $VOLS $IMG ovsdb-server /var/lib/openvswitch/conf.db --remote=punix:/run/openvswitch/db.sock --remote=db:Open_vSwitch,Open_vSwitch,manager_options --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovsdb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/conf.db --remote=punix:/run/openvswitch/db.sock --remote=db:Open_vSwitch,Open_vSwitch,manager_options --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -81,7 +87,7 @@ cat > /etc/systemd/system/pctr-ovsvswitchd.service <<UNIT
 Description=PCTR ovs-vswitchd (kernel datapath)
 After=pctr-ovsdb.service
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovs --privileged --net=host $VOLS $IMG ovs-vswitchd unix:/run/openvswitch/db.sock --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovs --privileged --net=host --entrypoint /usr/sbin/ovs-vswitchd $VOLS $IMG unix:/run/openvswitch/db.sock --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -92,7 +98,7 @@ cat > /etc/systemd/system/pctr-ovncontroller.service <<UNIT
 Description=PCTR ovn-controller
 After=pctr-ovsvswitchd.service
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovncontroller --privileged --net=host $VOLS $IMG ovn-controller unix:/run/openvswitch/db.sock --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovncontroller --privileged --net=host --entrypoint /usr/bin/ovn-controller $VOLS $IMG unix:/run/openvswitch/db.sock --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -104,7 +110,7 @@ cat > /etc/systemd/system/pctr-ovnnb.service <<UNIT
 Description=PCTR ovsdb-server (OVN Northbound)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnnb --net=host $VOLS $IMG ovsdb-server /var/lib/openvswitch/ovnnb_db.db --remote=punix:/run/openvswitch/ovnnb_db.sock --remote=ptcp:6641 --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnnb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnnb_db.db --remote=punix:/run/openvswitch/ovnnb_db.sock --remote=ptcp:6641 --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -115,7 +121,7 @@ cat > /etc/systemd/system/pctr-ovnsb.service <<UNIT
 Description=PCTR ovsdb-server (OVN Southbound)
 After=network.target
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnsb --net=host $VOLS $IMG ovsdb-server /var/lib/openvswitch/ovnsb_db.db --remote=punix:/run/openvswitch/ovnsb_db.sock --remote=ptcp:6642 --monitor --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnsb --net=host --entrypoint /usr/sbin/ovsdb-server $VOLS $IMG /var/lib/openvswitch/ovnsb_db.db --remote=punix:/run/openvswitch/ovnsb_db.sock --remote=ptcp:6642 --monitor --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -126,7 +132,7 @@ cat > /etc/systemd/system/pctr-ovnnorthd.service <<UNIT
 Description=PCTR ovn-northd
 After=pctr-ovnnb.service pctr-ovnsb.service
 [Service]
-ExecStart=/usr/bin/podman run --rm --name pctr-ovnnorthd --net=host $VOLS $IMG ovn-northd --ovnnb-db=unix:/run/openvswitch/ovnnb_db.sock --ovnsb-db=unix:/run/openvswitch/ovnsb_db.sock --verbose=console:info
+ExecStart=/usr/bin/podman run --rm --name pctr-ovnnorthd --net=host --entrypoint /usr/bin/ovn-northd $VOLS $IMG --ovnnb-db=unix:/run/openvswitch/ovnnb_db.sock --ovnsb-db=unix:/run/openvswitch/ovnsb_db.sock --verbose=console:info
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -137,15 +143,16 @@ fi
 systemctl daemon-reload
 systemctl enable --now pctr-ovsdb
 for i in $(seq 1 30); do [ -S /run/openvswitch/db.sock ] && break; sleep 1; done
-helper ovs-vsctl --no-wait init
+helper /usr/bin/ovs-vsctl --no-wait init
 systemctl enable --now pctr-ovsvswitchd
-for i in $(seq 1 30); do helper ovs-vsctl show >/dev/null 2>&1 && break; sleep 1; done
+for i in $(seq 1 30); do helper /usr/bin/ovs-vsctl show >/dev/null 2>&1 && break; sleep 1; done
+helper /usr/bin/ovs-vsctl show >/dev/null || { log "FATAL: ovs-vswitchd not responding"; exit 1; }
 
 # OVN integration config, read by ovn-controller from the local OVS DB
 if [ "$CENTRAL" = 1 ]; then SB="tcp:${MY_IP}:6642"; else SB="tcp:${PEER_IP}:6642"; fi
-SYSID=$(helper ovs-vsctl --if-exists get Open_vSwitch . external_ids:system-id | tr -d '"')
+SYSID=$(helper /usr/bin/ovs-vsctl --if-exists get Open_vSwitch . external_ids:system-id | tr -d '"')
 [ -n "${SYSID:-}" ] || SYSID=$(cat /proc/sys/kernel/random/uuid)
-helper ovs-vsctl set Open_vSwitch . \
+helper /usr/bin/ovs-vsctl set Open_vSwitch . \
   external-ids:system-id="$SYSID" \
   external-ids:ovn-remote="$SB" \
   external-ids:ovn-encap-ip="$MY_IP" \
@@ -162,8 +169,13 @@ fi
 systemctl enable --now pctr-ovncontroller
 
 # wait for br-int (created by ovn-controller)
-for i in $(seq 1 60); do helper ovs-vsctl br-exists br-int && break; sleep 2; done
-helper ovs-vsctl br-exists br-int || { log "FATAL: br-int never appeared"; exit 1; }
+for i in $(seq 1 60); do helper /usr/bin/ovs-vsctl br-exists br-int && break; sleep 2; done
+helper /usr/bin/ovs-vsctl br-exists br-int || { log "FATAL: br-int never appeared (ovn-controller)"; exit 1; }
+
+# the ready marker only gets set if every daemon unit is actually running
+ACTIVE="pctr-ovsdb pctr-ovsvswitchd pctr-ovncontroller"
+[ "$CENTRAL" = 1 ] && ACTIVE="pctr-ovsdb pctr-ovnnb pctr-ovnsb pctr-ovnnorthd pctr-ovsvswitchd pctr-ovncontroller"
+systemctl is-active --quiet $ACTIVE || { log "FATAL: daemon units not active: $(systemctl is-active $ACTIVE | tr '\n' ' ')"; exit 1; }
 
 touch /root/.pctr-ready
 log "node ready (role=$ROLE)"
