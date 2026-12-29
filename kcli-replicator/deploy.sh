@@ -7,6 +7,7 @@
 #   0. verifies the OpenShift 4.20.52 image artifact (ovnkube-image-prep.sh)
 #   1. assembles plan/files/ (traffic_gen.py from the repository root)
 #   2. serves kcli-replicator/artifacts/ over HTTP on the underlay gateway
+#      (opens the port in the firewalld zone of the underlay bridge)
 #   3. kcli create plan -f plan/plan.yml  (network + 2 VMs + node prep)
 #   4. waits for both nodes' /root/.pctr-ready marker
 #   5. programs the OVN topology and creates the pod namespaces
@@ -27,11 +28,26 @@ cp "$REPO/traffic_gen.py" "$KDIR/plan/files/traffic_gen.py"
 cd "$KDIR/artifacts"
 python3 -m http.server 8000 >/tmp/pctr-http.log 2>&1 &
 HTTP_PID=$!
-trap 'kill $HTTP_PID 2>/dev/null || true' EXIT
+
+# firewalld: the underlay bridge sits in a dedicated zone (usually 'libvirt');
+# open the artifact-server port there for the VMs, and close it on exit.
+FW_ZONE=""
+if command -v firewall-cmd >/dev/null 2>&1 && sudo -n firewall-cmd --state >/dev/null 2>&1; then
+  BR=$(sudo virsh net-info pctr-underlay 2>/dev/null | awk -F': *' '/Bridge:/{print $2}')
+  FW_ZONE=$(sudo firewall-cmd --get-zone-of-interface "$BR" 2>/dev/null || true)
+  FW_ZONE=${FW_ZONE:-public}
+  sudo firewall-cmd --zone="$FW_ZONE" --add-port=8000/tcp >/dev/null
+fi
+cleanup(){
+  kill "$HTTP_PID" 2>/dev/null || true
+  [ -n "$FW_ZONE" ] && sudo firewall-cmd --zone="$FW_ZONE" --remove-port=8000/tcp >/dev/null 2>&1 || true
+  return 0
+}
+trap cleanup EXIT
 
 echo "== creating kcli plan $PLAN =="
 kcli delete plan "$PLAN" -y >/dev/null 2>&1 || true
-kcli create plan -f "$KDIR/plan/plan.yml" "$PLAN"
+cd "$KDIR/plan" && kcli create plan -f "$KDIR/plan/plan.yml" "$PLAN"
 
 vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 root@"$1" "${@:2}"; }
 
