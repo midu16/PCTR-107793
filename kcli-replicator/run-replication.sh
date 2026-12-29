@@ -24,7 +24,7 @@ KDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$KDIR/evidence-vm-$PROFILE"; rm -rf "$OUT"; mkdir -p "$OUT"
 NODE1=192.168.126.11
 NODE2=192.168.126.12
-vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new root@"$1" "${@:2}"; }
+vssh(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 root@"$1" "${@:2}"; }
 snap(){ vssh "$1" "$2" > "$3"; }
 
 echo "== $PROFILE: TTL=$TTL threads=$THREADS rate=${RATE:-unlimited} window=${DUR}s =="
