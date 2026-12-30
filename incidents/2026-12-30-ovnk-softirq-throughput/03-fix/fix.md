@@ -292,3 +292,41 @@ Recommended sequence for the owning team: land upstream (PR draft:
 - **Left as found**: fan-in load RUNNING (8/8 sender replicas ready),
   nodes Ready, platform untouched except the two veth rps_cpus masks, now
   restored to their all-zero baseline.
+
+---
+
+## Application record — Fix A live validation (2026-12-30, second deployment)
+
+- **Proposed**: complete the Fix A red→green that phase 4 could only bound
+  ("needs a rebuilt ovnkube image"): build ovn-kubernetes@c5a1a1ba + fix.patch
+  with the gate **defaulted ON** (validation-only delta; upstream patch ships
+  default-off), ship it through the jumphost air-gapped registry
+  (10.6.80.115:5000), swap ONLY the `ovnkube-controller` container image of
+  the `ovnkube-node` DaemonSet, measure the replicator mechanism metrics,
+  then roll back to the stock payload digest.
+- **Why default-on instead of config-key enablement**: gcfg.v1 is strict about
+  unknown keys (tested: `gcfg.ReadInto` errors), and the `ovnkube.conf`
+  ConfigMap is shared with the master (`ovnkube-cluster-manager`, stock
+  image) — a config key would crash the master. Defaulting the gate in the
+  binary keeps the master and all ConfigMaps untouched. The default-on chain
+  was verified through OVN-K's config pipeline (init snapshot → CLI flag
+  Value → urfave/cli v2.27.2 Destination seeding → overrideFields → gcfg
+  absent-key preservation).
+- **Why only the DS ovnkube-controller container**: the node network
+  controller (start-ovnkube-node) owns `addAllowACLFromNode`; nbdb/sbdb/
+  northd/ovn-controller/acl-logging containers and the
+  `ovnkube-control-plane` Deployment stay on the stock image.
+- **Approved by**: the user, 2026-12-30 — explicit instruction to "build the
+  patched ovn-kubernetes components required to validate the fix on the
+  current cluster" using the jumphost air-gapped registry and the NGC-790
+  build techniques. Platform mutations required for the validation window:
+  pause CNO (scale to 0 + ClusterVersion override unmanaged) so the DS image
+  edit is not reverted, patch the DS image, then full rollback.
+- **Rollback plan** (exercised before anything else is recorded as done):
+  restore the DS `ovnkube-controller` image to
+  `quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d0672…d8f5`,
+  scale CNO back to 1, remove the ClusterVersion override, verify CNO
+  reconverges the DaemonSet and ClusterOperator goes Available.
+- **Build**: delegated to fix-engineer (local build + registry push +
+  verification) → `03-fix/validation-image/`. **Cluster deployment**:
+  swarm-lead, steps recorded below as executed.
