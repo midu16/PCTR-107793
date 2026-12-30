@@ -1,4 +1,0 @@
-NAME                           CPU(cores)   MEMORY(bytes)   
-pctr-node-tracer-2xdsh         1m           4Mi             
-pctr-sender-7f57fdf4d-h7fht    493m         9Mi             
-pctr-server-6c54b88666-vlfnn   680m         5Mi             
