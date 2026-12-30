@@ -31,11 +31,13 @@ echo "== pod placement =="
 
 SERVER_NODE=$("$OC" -n "$NS" get pods -l app=pctr-server -o jsonpath='{.items[0].spec.nodeName}')
 SERVER_POD=$("$OC" -n "$NS" get pods -l app=pctr-server -o jsonpath='{.items[0].metadata.name}')
-SENDER_POD=$("$OC" -n "$NS" get pods -l app=pctr-sender -o jsonpath='{.items[0].metadata.name}')
-SENDER_NODE=$("$OC" -n "$NS" get pod "$SENDER_POD" -o jsonpath='{.spec.nodeName}')
-echo "server $SERVER_POD on $SERVER_NODE / sender $SENDER_POD on $SENDER_NODE"
+mapfile -t SENDER_PODS < <("$OC" -n "$NS" get pods -l app=pctr-sender -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')
+SENDER_POD="${SENDER_PODS[0]}"
+echo "server $SERVER_POD on $SERVER_NODE / senders: ${SENDER_PODS[*]}"
 
-mapfile -t NODES < <(printf '%s\n' "$SERVER_NODE" "$SENDER_NODE" | sort -u)
+# every node that runs a pctr server/sender pod
+mapfile -t NODES < <("$OC" -n "$NS" get pods -l 'app in (pctr-server,pctr-sender)' \
+  -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u)
 printf '%s\n' "${NODES[@]}" > "$OUT/nodes.txt"
 
 short() { echo "$1" | cut -d. -f1; }
@@ -94,14 +96,14 @@ snmp_udp() {  # snmp_udp POD LABEL
 }
 
 snmp_udp "server-t0" "$SERVER_POD" > "$OUT/pod-udp-deltas.txt"
-snmp_udp "sender-t0" "$SENDER_POD" >> "$OUT/pod-udp-deltas.txt"
+for sp in "${SENDER_PODS[@]}"; do snmp_udp "sender-$sp-t0" "$sp" >> "$OUT/pod-udp-deltas.txt"; done
 "$OC" -n "$NS" exec "$SERVER_POD" -- awk '/^Udp:/{u=$0} END{print u}' /proc/net/snmp \
   > "$OUT/server-udp-snmp.txt" 2>&1 || true
 
 sleep "$WIN"
 
 snmp_udp "server-t1" "$SERVER_POD" >> "$OUT/pod-udp-deltas.txt"
-snmp_udp "sender-t1" "$SENDER_POD" >> "$OUT/pod-udp-deltas.txt"
+for sp in "${SENDER_PODS[@]}"; do snmp_udp "sender-$sp-t1" "$sp" >> "$OUT/pod-udp-deltas.txt"; done
 echo "--- t1 ---" >> "$OUT/server-udp-snmp.txt"
 "$OC" -n "$NS" exec "$SERVER_POD" -- awk '/^Udp:/{u=$0} END{print u}' /proc/net/snmp \
   >> "$OUT/server-udp-snmp.txt" 2>&1 || true

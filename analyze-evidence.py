@@ -158,14 +158,19 @@ def analyze(snaps):
     if "STAT_SNAP1" in s and "STAT_SNAP2" in s:
         st1, st2 = parse_stat(s["STAT_SNAP1"]), parse_stat(s["STAT_SNAP2"])
         rows = []
+        tot_si = 0.0
         for c in st1:
             if c in st2:
                 si = pct(st1[c], st2[c], FIELDS["si"])
+                tot_si += si
                 rows.append((si, c,
                              pct(st1[c], st2[c], FIELDS["usr"]),
                              pct(st1[c], st2[c], FIELDS["sys"]),
                              pct(st1[c], st2[c], FIELDS["idle"])))
         rows.sort(reverse=True)
+        top10 = sum(r[0] for r in rows[:10]) / min(10, len(rows)) if rows else 0
+        print(f"node-wide softirq: {tot_si/100:.2f} CPU-cores ({tot_si/len(rows):.1f}% avg per CPU of {len(rows)}); "
+              f"avg %si of 10 hottest = {top10:.1f}%")
         print("%time per CPU (top 5 by %softirq):")
         print("  cpu   %usr   %sys   %softirq   %idle")
         for si, c, usr, sys_, idle in rows[:5]:
@@ -229,11 +234,19 @@ def analyze_pod_side(d):
         offered = (in1 - in0) + (rb1 - rb0)
         print(f"  offered to server socket ≈ {offered:,} ({offered/w:,.0f}/s), "
               f"dropped at rcvbuf = {100.0*(rb1-rb0)/max(offered,1):.1f}%")
-    if "sender-t0" in recs and "sender-t1" in recs:
-        (t0, v0), (t1, v1) = recs["sender-t0"], recs["sender-t1"]
+    stags = sorted(t for t in recs if t.startswith("sender") and t.endswith("-t0"))
+    tot = 0
+    for a in stags:
+        b = a[:-3] + "-t1"
+        if b not in recs:
+            continue
+        (t0, v0), (t1, v1) = recs[a], recs[b]
         w = seconds_between(t0, t1)
         out0, out1 = int(v0[4]), int(v1[4])
-        print(f"sender Udp over {w:.0f}s: OutDatagrams {out1-out0:,} ({(out1-out0)/w:,.0f} pps)")
+        tot += out1 - out0
+        print(f"{a} OutDatagrams over {w:.0f}s: {out1-out0:,} ({(out1-out0)/w:,.0f} pps)")
+    if tot:
+        print(f"aggregate sender OutDatagrams: {tot:,}")
     top = os.path.join(d, "pod-top.txt")
     if os.path.exists(top):
         print("kubectl top pod:")

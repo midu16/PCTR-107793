@@ -1,0 +1,272 @@
+
+########## m0  window 2026-12-30T07:43:33Z -> 2026-12-30T07:44:34Z (61s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu34  rx=     153,226/s   tx=           0/s
+  cpu15  rx=      14,397/s   tx=           0/s
+  cpu13  rx=      14,381/s   tx=           0/s
+  cpu62  rx=      14,348/s   tx=           0/s
+  cpu20  rx=       8,056/s   tx=           0/s
+  node total NET_RX = 310,981/s
+node-wide softirq: 1.51 CPU-cores (1.6% avg per CPU of 96); avg %si of 10 hottest = 9.9%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu33    9.0   46.3      42.3      0.0
+  cpu61    0.0    0.1       9.4     89.9
+  cpu14    0.0    0.0       9.1     90.3
+  cpu12    0.0    0.1       9.0     90.4
+  cpu19    0.0    0.0       5.5     94.0
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 706,641/s  (43,105,096 in 61s)
+  masks hit/pkt: 2.97   (mask walks 113,081,425 in window)
+  upcalls (misses): 7.9/s  (0.001% of lookups)
+  microflow cache hit-rate: 72.7%
+  megaflows installed: 241
+nf_conntrack_count: 5,411 -> 5,374  (delta -37)
+PY_PROCS_1: PID PSR %CPU COMMAND | 125093  10  0.0 python3 | 127916  33 51.7 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 125093  10  0.0 python3 | 127916  33 53.0 python3
+
+########## m2  window 2026-12-30T07:43:34Z -> 2026-12-30T07:44:36Z (62s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu33  rx=     161,539/s   tx=           0/s
+  cpu2   rx=       8,994/s   tx=           0/s
+  cpu65  rx=       8,598/s   tx=           0/s
+  cpu7   rx=       8,285/s   tx=           0/s
+  cpu70  rx=       8,058/s   tx=           0/s
+  node total NET_RX = 261,207/s
+node-wide softirq: 1.40 CPU-cores (1.5% avg per CPU of 96); avg %si of 10 hottest = 10.5%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu32    3.2   34.8      58.9      0.0
+  cpu1     1.9    0.9       9.4     87.1
+  cpu6     2.3    1.0       6.2     90.0
+  cpu0     3.2    0.8       6.2     89.7
+  cpu69    7.1    0.6       5.8     86.2
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 711,526/s  (44,114,632 in 62s)
+  masks hit/pkt: 7.45   (mask walks 124,122,725 in window)
+  upcalls (misses): 38.8/s  (0.005% of lookups)
+  microflow cache hit-rate: 63.9%
+  megaflows installed: 884
+nf_conntrack_count: 8,898 -> 8,918  (delta +20)
+PY_PROCS_1: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  35  0.0 python3 | 2570193  32 39.5 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  35  0.0 python3 | 2570193  32 38.6 python3
+
+########## pod side (evidence-single) ##########
+server Udp over 63s: InDatagrams 6,098,635 (96,804/s), RcvbufErrors 3,496,823 (55,505/s), OutDatagrams 6,098,635
+  offered to server socket ≈ 9,595,458 (152,309/s), dropped at rcvbuf = 36.4%
+sender-t0 OutDatagrams over 63s: 9,587,663 (152,185 pps)
+aggregate sender OutDatagrams: 9,587,663
+kubectl top pod:
+  pctr-node-tracer-rg6m7         1m           4Mi
+  pctr-node-tracer-rm7gt         1m           4Mi
+  pctr-node-tracer-wx4ww         1m           5Mi
+  pctr-sender-7fd597f48-x8xs8    380m         12Mi
+  pctr-server-654b64fd4b-rt2l7   552m         7Mi
+
+########## m0  window 2026-12-30T07:49:25Z -> 2026-12-30T07:50:26Z (61s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu82  rx=      69,190/s   tx=           0/s
+  cpu69  rx=      20,154/s   tx=           0/s
+  cpu59  rx=      19,588/s   tx=           0/s
+  cpu1   rx=      19,503/s   tx=           0/s
+  cpu14  rx=      18,582/s   tx=           0/s
+  node total NET_RX = 883,407/s
+node-wide softirq: 4.32 CPU-cores (4.5% avg per CPU of 96); avg %si of 10 hottest = 12.7%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu81    4.3   26.1      28.7     39.2
+  cpu0     0.2    0.4      14.3     84.0
+  cpu21    0.1    0.3      12.8     86.3
+  cpu61    0.2    0.4      11.5     87.1
+  cpu53    1.3    0.8      10.2     86.8
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 1,976,024/s  (120,537,450 in 61s)
+  masks hit/pkt: 2.90   (mask walks 295,044,248 in window)
+  upcalls (misses): 8.9/s  (0.000% of lookups)
+  microflow cache hit-rate: 67.9%
+  megaflows installed: 250
+nf_conntrack_count: 6,712 -> 6,734  (delta +22)
+PY_PROCS_1: PID PSR %CPU COMMAND | 125093   8  0.0 python3 | 137214  81 47.2 python3 | 137626  33 71.1 python3 | 137749  42 84.3 python3 | 137792   8 81.1 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 125093   8  0.0 python3 | 137214  94 48.2 python3 | 137626  33 75.1 python3 | 137749  42 82.6 python3 | 137792   8 79.7 python3
+
+########## m1  window 2026-12-30T07:49:25Z -> 2026-12-30T07:50:28Z (63s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu16  rx=      14,365/s   tx=           0/s
+  cpu93  rx=      13,388/s   tx=           0/s
+  cpu45  rx=      13,049/s   tx=           0/s
+  cpu18  rx=      12,655/s   tx=           0/s
+  cpu72  rx=      11,790/s   tx=           0/s
+  node total NET_RX = 422,132/s
+node-wide softirq: 1.56 CPU-cores (1.6% avg per CPU of 96); avg %si of 10 hottest = 4.5%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu3     2.1    0.9       5.8     90.8
+  cpu92    3.8    0.4       5.0     89.7
+  cpu44    0.4    0.7       5.0     92.9
+  cpu15    1.1    1.7       4.5     91.5
+  cpu90    0.3    0.5       4.4     94.0
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 493,940/s  (31,118,189 in 63s)
+  masks hit/pkt: 6.83   (mask walks 73,882,929 in window)
+  upcalls (misses): 76.1/s  (0.015% of lookups)
+  microflow cache hit-rate: 64.9%
+  megaflows installed: 1449
+nf_conntrack_count: 11,228 -> 11,284  (delta +56)
+PY_PROCS_1: PID PSR %CPU COMMAND | 15997  17  0.3 python3 | 17462  28  0.0 python3 | 21871   8  0.0 python3 | 2403471  32  0.0 python3 | 2418452  15 87.0 python3 | 2418453  93 76.2 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 15997  17  0.3 python3 | 17462  28  0.0 python3 | 21871   8  0.0 python3 | 2403471  32  0.0 python3 | 2418452  15 89.9 python3 | 2418453  93 73.6 python3
+
+########## m2  window 2026-12-30T07:49:25Z -> 2026-12-30T07:50:27Z (62s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu68  rx=      17,734/s   tx=           0/s
+  cpu70  rx=      17,253/s   tx=           0/s
+  cpu11  rx=      17,213/s   tx=           0/s
+  cpu66  rx=      16,533/s   tx=           0/s
+  cpu48  rx=      15,527/s   tx=           0/s
+  node total NET_RX = 668,136/s
+node-wide softirq: 2.29 CPU-cores (2.4% avg per CPU of 96); avg %si of 10 hottest = 5.6%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu0     1.9    0.8       6.6     90.6
+  cpu95    0.3    0.4       6.2     91.8
+  cpu47    0.4    0.5       6.2     91.6
+  cpu65    0.4    0.5       5.9     91.5
+  cpu10    0.4    0.6       5.7     92.0
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 820,283/s  (50,857,531 in 62s)
+  masks hit/pkt: 7.15   (mask walks 116,487,315 in window)
+  upcalls (misses): 39.9/s  (0.005% of lookups)
+  microflow cache hit-rate: 61.7%
+  megaflows installed: 870
+nf_conntrack_count: 8,073 -> 8,078  (delta +5)
+PY_PROCS_1: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  35  0.0 python3 | 2580722  81 89.2 python3 | 2580863  82 71.4 python3 | 2580945  32 81.8 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  84  0.0 python3 | 2580722  81 83.6 python3 | 2580863  82 69.5 python3 | 2580945  32 76.7 python3
+
+########## pod side (evidence-fault) ##########
+server Udp over 70s: InDatagrams 5,672,439 (81,035/s), RcvbufErrors 40,568,632 (579,552/s), OutDatagrams 5,672,439
+  offered to server socket ≈ 46,241,071 (660,587/s), dropped at rcvbuf = 87.7%
+sender-pctr-sender-575d94dcfb-2vzlq-t0 OutDatagrams over 70s: 6,004,891 (85,784 pps)
+sender-pctr-sender-575d94dcfb-4qvbr-t0 OutDatagrams over 70s: 5,516,910 (78,813 pps)
+sender-pctr-sender-575d94dcfb-8xf5d-t0 OutDatagrams over 71s: 6,127,383 (86,301 pps)
+sender-pctr-sender-575d94dcfb-fc492-t0 OutDatagrams over 71s: 6,113,440 (86,105 pps)
+sender-pctr-sender-575d94dcfb-g8m65-t0 OutDatagrams over 71s: 6,085,690 (85,714 pps)
+sender-pctr-sender-575d94dcfb-mxxpt-t0 OutDatagrams over 71s: 4,969,385 (69,991 pps)
+sender-pctr-sender-575d94dcfb-plw42-t0 OutDatagrams over 71s: 5,642,342 (79,470 pps)
+sender-pctr-sender-575d94dcfb-xjxpb-t0 OutDatagrams over 71s: 5,953,623 (83,854 pps)
+aggregate sender OutDatagrams: 46,413,664
+kubectl top pod:
+  pctr-node-tracer-rg6m7         1m           5Mi
+  pctr-node-tracer-rm7gt         1m           5Mi
+  pctr-node-tracer-wx4ww         1m           4Mi
+  pctr-sender-575d94dcfb-2vzlq   709m         10Mi
+  pctr-sender-575d94dcfb-4qvbr   718m         10Mi
+  pctr-sender-575d94dcfb-8xf5d   663m         10Mi
+  pctr-sender-575d94dcfb-fc492   654m         10Mi
+  pctr-sender-575d94dcfb-g8m65   680m         12Mi
+  pctr-sender-575d94dcfb-mxxpt   977m         10Mi
+  pctr-sender-575d94dcfb-plw42   829m         10Mi
+  pctr-sender-575d94dcfb-xjxpb   634m         10Mi
+  pctr-server-54866ddf47-2tpx4   504m         15Mi
+
+########## m0  window 2026-12-30T07:52:54Z -> 2026-12-30T07:53:55Z (61s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu21  rx=      20,840/s   tx=           0/s
+  cpu43  rx=      17,349/s   tx=           0/s
+  cpu10  rx=      17,299/s   tx=           0/s
+  cpu40  rx=      15,774/s   tx=           0/s
+  cpu70  rx=      15,700/s   tx=           0/s
+  node total NET_RX = 870,728/s
+node-wide softirq: 4.38 CPU-cores (4.6% avg per CPU of 96); avg %si of 10 hottest = 9.9%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu60    0.1    0.2      11.8     87.4
+  cpu8     0.2    0.6      11.5     87.1
+  cpu58    0.3    0.8      10.5     87.6
+  cpu18    0.1    0.6       9.9     88.8
+  cpu16    0.1    0.4       9.8     89.0
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 1,989,005/s  (121,329,275 in 61s)
+  masks hit/pkt: 2.85   (mask walks 294,471,078 in window)
+  upcalls (misses): 8.0/s  (0.000% of lookups)
+  microflow cache hit-rate: 65.1%
+  megaflows installed: 294
+nf_conntrack_count: 5,796 -> 5,852  (delta +56)
+PY_PROCS_1: PID PSR %CPU COMMAND | 125093  14  0.0 python3 | 144733  34 46.2 python3 | 145161  82 77.1 python3 | 145288  42 87.0 python3 | 145311  56 82.4 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 125093  14  0.0 python3 | 144733  59 47.6 python3 | 145161  82 80.8 python3 | 145288  42 87.2 python3 | 145311  56 82.3 python3
+
+########## m1  window 2026-12-30T07:52:54Z -> 2026-12-30T07:53:56Z (62s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu24  rx=      20,002/s   tx=           0/s
+  cpu20  rx=      19,713/s   tx=           0/s
+  cpu71  rx=      18,965/s   tx=           0/s
+  cpu21  rx=      17,380/s   tx=           0/s
+  cpu34  rx=      16,917/s   tx=           0/s
+  node total NET_RX = 685,443/s
+node-wide softirq: 2.40 CPU-cores (2.5% avg per CPU of 96); avg %si of 10 hottest = 5.9%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu2     7.7    0.9       7.4     83.3
+  cpu23    0.4    0.6       6.6     91.0
+  cpu19    0.3    0.4       6.3     91.6
+  cpu70    0.3    0.4       6.2     91.6
+  cpu33    0.2    0.3       5.9     92.3
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 839,764/s  (52,065,372 in 62s)
+  masks hit/pkt: 6.73   (mask walks 115,890,454 in window)
+  upcalls (misses): 86.3/s  (0.010% of lookups)
+  microflow cache hit-rate: 64.1%
+  megaflows installed: 1509
+nf_conntrack_count: 13,273 -> 15,392  (delta +2,119)
+PY_PROCS_1: PID PSR %CPU COMMAND | 15997  17  0.3 python3 | 17462  28  0.0 python3 | 21871   8  0.0 python3 | 2403471  37  0.0 python3 | 2430305  32 69.6 python3 | 2430313  38 68.8 python3 | 2430460  35 83.5 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 15997  17  0.3 python3 | 17462  28  0.0 python3 | 21871   8  0.0 python3 | 2403471  37  0.0 python3 | 2430305  32 68.6 python3 | 2430313  38 67.9 python3 | 2430460  35 78.2 python3
+
+########## m2  window 2026-12-30T07:52:54Z -> 2026-12-30T07:53:56Z (62s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu14  rx=      15,935/s   tx=           0/s
+  cpu71  rx=      15,167/s   tx=           0/s
+  cpu38  rx=      13,732/s   tx=           0/s
+  cpu70  rx=      13,024/s   tx=           0/s
+  cpu18  rx=      12,691/s   tx=           0/s
+  node total NET_RX = 450,186/s
+node-wide softirq: 1.51 CPU-cores (1.6% avg per CPU of 96); avg %si of 10 hottest = 4.4%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu1     4.3    0.8       5.8     89.0
+  cpu13    0.4    0.7       5.5     92.1
+  cpu37    0.2    0.3       5.0     93.5
+  cpu70    0.3    0.5       4.9     93.2
+  cpu69    0.4    0.6       4.4     93.7
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 540,895/s  (33,535,510 in 62s)
+  masks hit/pkt: 7.02   (mask walks 75,796,132 in window)
+  upcalls (misses): 38.3/s  (0.007% of lookups)
+  microflow cache hit-rate: 60.7%
+  megaflows installed: 842
+nf_conntrack_count: 9,352 -> 9,385  (delta +33)
+PY_PROCS_1: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  84  0.0 python3 | 2590192  32 88.3 python3 | 2590304  38 84.4 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 17186  31  0.0 python3 | 19361   8  0.0 python3 | 2565761  84  0.0 python3 | 2590192  32 83.3 python3 | 2590304  38 76.8 python3
+
+########## pod side (evidence-baseline) ##########
+server Udp over 70s: InDatagrams 5,476,492 (78,236/s), RcvbufErrors 40,964,539 (585,208/s), OutDatagrams 5,476,492
+  offered to server socket ≈ 46,441,031 (663,443/s), dropped at rcvbuf = 88.2%
+sender-pctr-sender-5699dbf8b-2fmgz-t0 OutDatagrams over 70s: 5,861,909 (83,742 pps)
+sender-pctr-sender-5699dbf8b-d79rc-t0 OutDatagrams over 70s: 6,081,861 (86,884 pps)
+sender-pctr-sender-5699dbf8b-d9vl5-t0 OutDatagrams over 70s: 5,954,519 (85,065 pps)
+sender-pctr-sender-5699dbf8b-fmszs-t0 OutDatagrams over 71s: 5,466,577 (76,994 pps)
+sender-pctr-sender-5699dbf8b-gj7vd-t0 OutDatagrams over 71s: 6,138,855 (86,463 pps)
+sender-pctr-sender-5699dbf8b-rvw2s-t0 OutDatagrams over 71s: 6,181,144 (87,058 pps)
+sender-pctr-sender-5699dbf8b-tzrxb-t0 OutDatagrams over 71s: 5,377,238 (75,736 pps)
+sender-pctr-sender-5699dbf8b-v2cnl-t0 OutDatagrams over 71s: 5,850,877 (82,407 pps)
+aggregate sender OutDatagrams: 46,912,980
+kubectl top pod:
+  pctr-node-tracer-rg6m7         1m           5Mi
+  pctr-node-tracer-rm7gt         1m           5Mi
+  pctr-node-tracer-wx4ww         1m           5Mi
+  pctr-sender-5699dbf8b-2fmgz    688m         10Mi
+  pctr-sender-5699dbf8b-d79rc    674m         10Mi
+  pctr-sender-5699dbf8b-d9vl5    705m         10Mi
+  pctr-sender-5699dbf8b-fmszs    833m         10Mi
+  pctr-sender-5699dbf8b-gj7vd    674m         10Mi
+  pctr-sender-5699dbf8b-rvw2s    666m         10Mi
+  pctr-sender-5699dbf8b-tzrxb    912m         10Mi
+  pctr-sender-5699dbf8b-v2cnl    778m         10Mi
+  pctr-server-564db5f6cb-xv4fd   499m         14Mi
