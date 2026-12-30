@@ -1,0 +1,53 @@
+captured 2026-12-30T08:21:52Z
+== pods -n pctr-107793 -o wide ==
+NAME                           READY   STATUS    RESTARTS   AGE     IP             NODE                  NOMINATED NODE   READINESS GATES
+pctr-node-tracer-rg6m7         1/1     Running   0          42m     10.6.80.116    m0.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-rm7gt         1/1     Running   0          42m     10.6.80.119    m2.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-wx4ww         1/1     Running   0          42m     10.6.80.118    m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-5gm4g   1/1     Running   0          3m54s   172.22.0.146   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-c5cbh   1/1     Running   0          3m54s   172.21.0.113   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-cdqrv   1/1     Running   0          3m53s   172.22.0.148   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-n52bg   1/1     Running   0          3m54s   172.21.0.114   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-nd2nh   1/1     Running   0          3m53s   172.21.0.115   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-sg2t2   1/1     Running   0          3m53s   172.20.0.83    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-vfm8g   1/1     Running   0          3m53s   172.22.0.147   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-vltkt   1/1     Running   0          3m54s   172.20.0.82    m2.ngc686.lab.local   <none>           <none>
+pctr-server-58ff88964-klkd7    1/1     Running   0          4m2s    172.22.0.145   m0.ngc686.lab.local   <none>           <none>
+
+== kubectl top pod -n pctr-107793 ==
+NAME                           CPU(cores)   MEMORY(bytes)   
+pctr-node-tracer-rg6m7         1m           5Mi             
+pctr-node-tracer-rm7gt         1m           5Mi             
+pctr-node-tracer-wx4ww         1m           5Mi             
+pctr-sender-786bfd8476-5gm4g   660m         10Mi            
+pctr-sender-786bfd8476-c5cbh   688m         10Mi            
+pctr-sender-786bfd8476-cdqrv   819m         10Mi            
+pctr-sender-786bfd8476-n52bg   679m         10Mi            
+pctr-sender-786bfd8476-nd2nh   711m         10Mi            
+pctr-sender-786bfd8476-sg2t2   879m         10Mi            
+pctr-sender-786bfd8476-vfm8g   664m         10Mi            
+pctr-sender-786bfd8476-vltkt   963m         10Mi            
+pctr-server-58ff88964-klkd7    507m         15Mi            
+
+== kubectl top node ==
+NAME                  CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+m0.ngc686.lab.local   6186m        9%       10321Mi         12%         
+m1.ngc686.lab.local   7080m        11%      23994Mi         29%         
+m2.ngc686.lab.local   4114m        6%       18742Mi         23%         
+
+== events pctr-107793 (last 15) ==
+3m54s       Normal    Pulled              pod/pctr-sender-786bfd8476-nd2nh    Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+3m54s       Normal    Created             pod/pctr-sender-786bfd8476-nd2nh    Container created
+3m54s       Normal    Started             pod/pctr-sender-786bfd8476-nd2nh    Container started
+3m54s       Normal    SuccessfulDelete    replicaset/pctr-sender-698cccb4b    Deleted pod: pctr-sender-698cccb4b-lclt2
+3m54s       Normal    AddedInterface      pod/pctr-sender-786bfd8476-sg2t2    Add eth0 [172.20.0.83/23] from ovn-kubernetes
+3m54s       Normal    Pulled              pod/pctr-sender-786bfd8476-cdqrv    Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+3m54s       Normal    Created             pod/pctr-sender-786bfd8476-cdqrv    Container created
+3m54s       Normal    Killing             pod/pctr-sender-698cccb4b-lclt2     Stopping container sender
+3m54s       Normal    Pulled              pod/pctr-sender-786bfd8476-sg2t2    Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+3m54s       Normal    Pulled              pod/pctr-sender-786bfd8476-vfm8g    Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+3m54s       Normal    Killing             pod/pctr-sender-698cccb4b-gghr6     Stopping container sender
+3m54s       Normal    Started             pod/pctr-sender-786bfd8476-sg2t2    Container started
+3m54s       Normal    Created             pod/pctr-sender-786bfd8476-sg2t2    Container created
+3m54s       Normal    Created             pod/pctr-sender-786bfd8476-vfm8g    Container created
+3m54s       Normal    Started             pod/pctr-sender-786bfd8476-vfm8g    Container started

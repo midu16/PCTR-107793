@@ -1,0 +1,91 @@
+captured 2026-12-30T08:21:52Z
+== clusterversion ==
+NAME      VERSION   AVAILABLE   PROGRESSING   SINCE   STATUS
+version   4.22.25   True        False         7d17h   Cluster version is 4.22.25
+
+== clusteroperators (names, versions, available) ==
+NAME                                       VERSION                                                                                                                  AVAILABLE
+authentication                             4.22.25_openshift                                                                                                        EvaluationConditionsDetected
+baremetal                                  4.22.25                                                                                                                  Disabled
+cloud-controller-manager                   4.22.25                                                                                                                  Upgradeable
+cloud-credential                           4.22.25                                                                                                                  Upgradeable
+cluster-autoscaler                         4.22.25                                                                                                                  Upgradeable
+config-operator                            4.22.25                                                                                                                  EvaluationConditionsDetected
+console                                    4.22.25                                                                                                                  EvaluationConditionsDetected
+control-plane-machine-set                  4.22.25                                                                                                                  Upgradeable
+csi-snapshot-controller                    4.22.25                                                                                                                  EvaluationConditionsDetected
+dns                                        quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7de09089cbedefa1bdc705482b3657b07ad5a8fcf3806ddcf3414e71dce5cd9b   Upgradeable
+etcd                                       4.22.25                                                                                                                  EvaluationConditionsDetected
+image-registry                             4.22.25                                                                                                                  Degraded
+ingress                                    quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:de7882cf61e2a66fbe6d21c594959f8d02a2c97cb9e7b3de4b4c71bdc2cae384   EvaluationConditionsDetected
+insights                                   4.22.25                                                                                                                  SCAAvailable
+kube-apiserver                             4.22.25                                                                                                                  EvaluationConditionsDetected
+kube-controller-manager                    4.22.25                                                                                                                  EvaluationConditionsDetected
+kube-scheduler                             1.35.10                                                                                                                  EvaluationConditionsDetected
+kube-storage-version-migrator              4.22.25                                                                                                                  EvaluationConditionsDetected
+machine-api                                4.22.25                                                                                                                  Upgradeable
+machine-approver                           4.22.25                                                                                                                  Upgradeable
+machine-config                             quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:2ba12a7ddd6d64acbb5ee01094204b96111b941573767e454a3fb0137b5b5979   EvaluationConditionsDetected
+marketplace                                4.22.25                                                                                                                  Degraded
+monitoring                                 4.22.25                                                                                                                  Upgradeable
+network                                    4.22.25                                                                                                                  Available
+node-tuning                                4.22.25                                                                                                                  Degraded
+olm                                        4.22.25                                                                                                                  EvaluationConditionsDetected
+openshift-apiserver                        4.22.25                                                                                                                  EvaluationConditionsDetected
+openshift-controller-manager               4.22.25                                                                                                                  EvaluationConditionsDetected
+openshift-samples                          4.22.25                                                                                                                  Progressing
+operator-lifecycle-manager                 4.22.0-202612022001.p3.gbcf2d9c.assembly.art2026120101.el9-bcf2d9c                                                       Upgradeable
+operator-lifecycle-manager-catalog         4.22.0-202612022001.p3.gbcf2d9c.assembly.art2026120101.el9-bcf2d9c                                                       Upgradeable
+operator-lifecycle-manager-packageserver   0.0.1-snapshot                                                                                                           Upgradeable
+service-ca                                 4.22.25                                                                                                                  EvaluationConditionsDetected
+storage                                    4.22.25                                                                                                                  EvaluationConditionsDetected
+
+== events cluster-wide referencing ovn/network (last 30d, last 10) ==
+pctr-107793                         3m53s       Normal    Started             pod/pctr-sender-786bfd8476-sg2t2                  Container started
+pctr-107793                         3m53s       Normal    Pulled              pod/pctr-sender-786bfd8476-sg2t2                  Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+pctr-107793                         3m53s       Normal    Killing             pod/pctr-sender-698cccb4b-gghr6                   Stopping container sender
+pctr-107793                         3m53s       Normal    Started             pod/pctr-sender-786bfd8476-vfm8g                  Container started
+pctr-107793                         3m53s       Normal    Killing             pod/pctr-sender-698cccb4b-lclt2                   Stopping container sender
+pctr-107793                         3m53s       Normal    AddedInterface      pod/pctr-sender-786bfd8476-cdqrv                  Add eth0 [172.22.0.148/23] from ovn-kubernetes
+pctr-107793                         3m53s       Normal    Pulled              pod/pctr-sender-786bfd8476-cdqrv                  Container image "registry.redhat.io/ubi9/python-311:latest" already present on machine and can be accessed by the pod
+pctr-107793                         3m53s       Normal    Created             pod/pctr-sender-786bfd8476-vfm8g                  Container created
+pctr-107793                         3m53s       Normal    Started             pod/pctr-sender-786bfd8476-cdqrv                  Container started
+pctr-107793                         3m53s       Normal    SuccessfulDelete    replicaset/pctr-sender-698cccb4b                  Deleted pod: pctr-sender-698cccb4b-lclt2
+
+== network cluster -o yaml ==
+apiVersion: config.openshift.io/v1
+kind: Network
+metadata:
+  creationTimestamp: "2026-12-17T09:14:49Z"
+  generation: 14
+  name: cluster
+  resourceVersion: "3761668"
+  uid: 814e9621-3f94-4759-b048-dc6c7a381179
+spec:
+  clusterNetwork:
+  - cidr: 172.20.0.0/14
+    hostPrefix: 23
+  externalIP:
+    policy: {}
+  networkDiagnostics:
+    mode: ""
+    sourcePlacement: {}
+    targetPlacement: {}
+  networkType: OVNKubernetes
+  serviceNetwork:
+  - 172.30.0.0/16
+status:
+  clusterNetwork:
+  - cidr: 172.20.0.0/14
+    hostPrefix: 23
+  clusterNetworkMTU: 1400
+  conditions:
+  - lastTransitionTime: "2026-12-22T14:41:13Z"
+    message: ""
+    observedGeneration: 0
+    reason: AsExpected
+    status: "True"
+    type: NetworkDiagnosticsAvailable
+  networkType: OVNKubernetes
+  serviceNetwork:
+  - 172.30.0.0/16

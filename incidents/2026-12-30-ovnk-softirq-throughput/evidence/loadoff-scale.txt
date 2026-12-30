@@ -1,0 +1,4 @@
+2026-12-30T08:26:46Z COUNTERFACTUAL: scaling deploy/pctr-sender 8->0 (pre-approved, our own workload)
+deployment.apps/pctr-sender scaled
+2026-12-30T08:27:32Z sender pods after wait:
+No resources found in pctr-107793 namespace.

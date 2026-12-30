@@ -1,0 +1,117 @@
+
+==============================================================================
+NODE m0   window TS1..TS2 = 12s
+==============================================================================
+softirq total: 0.06 CPU-cores node-wide (sum %si/100 over 96 CPUs)
+top CPUs by %softirq (usr/sys/irq/si/idle %):
+    cpu0:   1.5   0.7  0.1    1.7   96.0
+    cpu1:   1.3   0.9  0.1    0.3   97.4
+   cpu59:   0.0   0.1  0.0    0.2   99.7
+   cpu60:   0.0   0.0  0.0    0.2   99.8
+   cpu58:   0.0   0.1  0.0    0.2   99.7
+    cpu3:   2.4   1.2  0.0    0.2   96.2
+    cpu6:   1.8   0.7  0.1    0.2   97.2
+    cpu2:   5.8   0.8  0.2    0.2   93.0
+   cpu68:   0.0   0.1  0.1    0.2   99.7
+    cpu7:   0.9   0.5  0.1    0.2   98.3
+   cpu54:   1.7   0.9  0.1    0.2   97.1
+   cpu71:   0.1   0.2  0.0    0.2   99.6
+
+softnet_stat: processed=3,951/s dropped=0/s time_squeeze=0/s  top CPUs by processed (rate/s):
+  cpu60  processed=       405/s dropped=       0/s squeeze=     0/s
+  cpu59  processed=       349/s dropped=       0/s squeeze=     0/s
+  cpu71  processed=       262/s dropped=       0/s squeeze=     0/s
+  cpu68  processed=       203/s dropped=       0/s squeeze=     0/s
+  cpu58  processed=       200/s dropped=       0/s squeeze=     0/s
+  cpu7   processed=       158/s dropped=       0/s squeeze=     0/s
+  cpu4   processed=       135/s dropped=       0/s squeeze=     0/s
+  cpu2   processed=       129/s dropped=       0/s squeeze=     0/s
+NET_RX: total=3,402/s  hot: cpu60=202/s, cpu59=176/s, cpu7=161/s, cpu53=146/s, cpu8=127/s, cpu4=119/s
+NET_TX: total=0/s  hot: cpu0=0/s, cpu1=0/s, cpu2=0/s, cpu3=0/s, cpu4=0/s, cpu5=0/s
+
+ovs-dpctl: lookups=4,711/s (hit 4,705/s) upcalls=6.2/s (0.131% of lookups) lost=0
+           masks walked/lookup=2.57  microflow-cache hit-rate over window=83.1%
+genev_sys_6081: rx=(decap inbound) 26/s  tx=(encap outbound) 25/s
+nf_conntrack_count: 5567 -> 5875 (delta 308 over 12s)
+RPS rps_cpus: 882 queues, distinct values: ['00000000,00000000,00000000']
+megaflow sample: 5 flows, 3 with ct(), zones seen: {'64000': 1}
+CT_ZONE_MEGAFLOW_COUNT: 115
+NFT_IPT_SIZE: 416 | 40
+
+==============================================================================
+NODE m1   window TS1..TS2 = 12s
+==============================================================================
+softirq total: 0.15 CPU-cores node-wide (sum %si/100 over 96 CPUs)
+top CPUs by %softirq (usr/sys/irq/si/idle %):
+    cpu0:   3.3   0.8  0.2    6.4   89.2
+    cpu1:   2.4   0.8  0.2    1.2   95.4
+    cpu2:   3.3   1.2  0.1    0.4   94.9
+    cpu6:   5.4   1.2  0.1    0.3   93.0
+   cpu51:   2.2   0.7  0.1    0.3   96.8
+    cpu5:   4.2   1.1  0.1    0.2   94.4
+    cpu3:   5.0   1.1  0.2    0.2   93.5
+    cpu4:   3.6   0.7  0.1    0.2   95.4
+   cpu69:   0.1   0.2  0.0    0.2   99.4
+   cpu49:   2.7   0.7  0.1    0.2   96.2
+   cpu65:   0.1   0.1  0.0    0.2   99.6
+   cpu25:   5.2   0.8  0.2    0.2   93.6
+
+softnet_stat: processed=6,902/s dropped=0/s time_squeeze=0/s  top CPUs by processed (rate/s):
+  cpu6   processed=       530/s dropped=       0/s squeeze=     0/s
+  cpu51  processed=       492/s dropped=       0/s squeeze=     0/s
+  cpu65  processed=       480/s dropped=       0/s squeeze=     0/s
+  cpu5   processed=       474/s dropped=       0/s squeeze=     0/s
+  cpu69  processed=       369/s dropped=       0/s squeeze=     0/s
+  cpu3   processed=       354/s dropped=       0/s squeeze=     0/s
+  cpu4   processed=       221/s dropped=       0/s squeeze=     0/s
+  cpu53  processed=       200/s dropped=       0/s squeeze=     0/s
+NET_RX: total=5,199/s  hot: cpu51=415/s, cpu5=334/s, cpu6=311/s, cpu3=270/s, cpu20=228/s, cpu49=197/s
+NET_TX: total=0/s  hot: cpu0=0/s, cpu1=0/s, cpu2=0/s, cpu3=0/s, cpu4=0/s, cpu5=0/s
+
+ovs-dpctl: lookups=9,534/s (hit 9,468/s) upcalls=66.1/s (0.693% of lookups) lost=0
+           masks walked/lookup=6.16  microflow-cache hit-rate over window=70.6%
+genev_sys_6081: rx=(decap inbound) 58/s  tx=(encap outbound) 59/s
+nf_conntrack_count: 9641 -> 10642 (delta 1001 over 12s)
+RPS rps_cpus: 3313 queues, distinct values: ['00000000,00000000,00000000']
+megaflow sample: 30 flows, 21 with ct(), zones seen: {'19': 5, '26': 4, '8': 3, '109': 3, '71': 2, '90': 1, '64001': 1, '38': 1, '37': 1}
+CT_ZONE_MEGAFLOW_COUNT: 857
+NFT_IPT_SIZE: 415 | 40
+
+==============================================================================
+NODE m2   window TS1..TS2 = 12s
+==============================================================================
+softirq total: 0.10 CPU-cores node-wide (sum %si/100 over 96 CPUs)
+top CPUs by %softirq (usr/sys/irq/si/idle %):
+    cpu0:   1.5   0.5  0.2    4.4   93.4
+    cpu1:   2.1   0.7  0.1    0.5   96.6
+   cpu22:   0.0   0.0  0.0    0.2   99.8
+   cpu20:   0.0   0.0  0.0    0.2   99.8
+   cpu60:   0.1   0.1  0.0    0.2   99.6
+   cpu66:   0.0   0.0  0.1    0.2   99.7
+   cpu77:   2.8   0.7  0.1    0.2   96.2
+    cpu6:   1.3   0.7  0.1    0.2   97.7
+   cpu24:   2.8   0.7  0.1    0.2   96.2
+   cpu51:   1.9   0.9  0.2    0.2   96.8
+   cpu65:   0.1   0.0  0.0    0.2   99.8
+   cpu76:   2.2   1.5  0.0    0.2   96.2
+
+softnet_stat: processed=5,329/s dropped=0/s time_squeeze=0/s  top CPUs by processed (rate/s):
+  cpu66  processed=       394/s dropped=       0/s squeeze=     0/s
+  cpu20  processed=       314/s dropped=       0/s squeeze=     0/s
+  cpu65  processed=       304/s dropped=       0/s squeeze=     0/s
+  cpu60  processed=       286/s dropped=       0/s squeeze=     0/s
+  cpu51  processed=       232/s dropped=       0/s squeeze=     0/s
+  cpu22  processed=       197/s dropped=       0/s squeeze=     0/s
+  cpu76  processed=       172/s dropped=       0/s squeeze=     0/s
+  cpu23  processed=       137/s dropped=       0/s squeeze=     0/s
+NET_RX: total=3,878/s  hot: cpu66=199/s, cpu0=155/s, cpu20=155/s, cpu67=146/s, cpu4=123/s, cpu23=117/s
+NET_TX: total=0/s  hot: cpu0=0/s, cpu1=0/s, cpu2=0/s, cpu3=0/s, cpu4=0/s, cpu5=0/s
+
+ovs-dpctl: lookups=7,784/s (hit 7,746/s) upcalls=38.4/s (0.494% of lookups) lost=0
+           masks walked/lookup=6.29  microflow-cache hit-rate over window=61.6%
+genev_sys_6081: rx=(decap inbound) 56/s  tx=(encap outbound) 60/s
+nf_conntrack_count: 6968 -> 7664 (delta 696 over 12s)
+RPS rps_cpus: 2151 queues, distinct values: ['00000000,00000000,00000000']
+megaflow sample: 30 flows, 23 with ct(), zones seen: {'29': 11, '76': 4, '19': 3, '48': 2, '56': 1, '64000': 1}
+CT_ZONE_MEGAFLOW_COUNT: 479
+NFT_IPT_SIZE: 416 | 40

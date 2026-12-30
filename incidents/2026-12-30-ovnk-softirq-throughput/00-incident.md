@@ -76,10 +76,88 @@ replicator in ns `pctr-107793` was **explicitly pre-approved by the user**
 | 2026-12-30 07:43–07:54 | evidence-single/-fault/-baseline | Pre-existing confirmation runs: signature measured (58.9 %si sender CPU, 36–88 % drops) | repo `evidence-*/`, `evidence-RESULTS.md` |
 | 2026-12-30 ~08:05 | — | Replicator load stopped (senders scaled 0) | `evidence-RESULTS.md` §Cluster state |
 | 2026-12-30 09:2x | — | Incident opened; traffic re-generated (fan-in profile) per user request | this file + `evidence/load-regen.txt` |
+| 2026-12-30 08:17:45–08:18:39 | — | (UTC restatement of the row above — the analysis machine's clock runs UTC+1): fan-in load (8 senders, TTL=255) regenerated, all senders Running | `evidence/load-regen.txt:1,24` |
+| 2026-12-30 08:21:52–08:23:23 | — | root-cause observation phase: workload state + platform inventory pinned (pods Running, 0 restarts; server 507m; nodes 6–11 % CPU; clusteroperators Available) | `evidence/workload-state-on.txt:1,30-36`; `evidence/network-config.txt:1` |
+| 2026-12-30 08:23:21–08:23:55 | — | Service scan (34 s window): server delivered 80,206/s, dropped 584,236/s at rcvbuf (87.9 %); per-sender offered 84.0–86.8k pps | `evidence/service-scan-pod-udp.txt:1-11` |
+| 2026-12-30 08:23:46–08:23:58 | — | Resource scan (USE), 12 s paired snapshots on all 3 nodes: 8.13 softirq CPU-cores cluster-wide, 3.30M OVS lookups/s, upcalls ≤0.01 %, RPS=0 on 6,602 queues | `evidence/node-scan-analysis.txt:3-114` |
+| 2026-12-30 08:26:46 | — | Counterfactual: deploy/pctr-sender scaled 8→0 (pre-approved) | `evidence/loadoff-scale.txt:1-4` |
+| 2026-12-30 08:27:32–08:28:05 | — | Load-off scans: softirq 0.31 cores cluster-wide, lookups 22,029/s, geneve 26–60 pps/node, server UDP counters frozen (0 delivered, 0 dropped) | `evidence/node-scan-analysis-loadoff.txt:5-110`; `evidence/loadoff-service-scan.txt:2-4` |
+| 2026-12-30 08:28:28–08:29:24 | — | Load restored 0→8 replicas; signature returns (85.4k delivered/s, 87.5 % dropped); cluster left as found (fan-in RUNNING) | `evidence/load-restore.txt:1,13-14` |
 
 ## Scans
 
-<!-- root-cause phase: fill per Appendix A -->
+Triage re-check skipped per coordination bundle (pre-existing SEV3, contained — §Triage).
+Change-first verified: last platform change = install-window churn ending 2026-12-22
+14:39:55Z (ovnkube-node container start; restart count 8 = sum across its 8 containers
+since the 2026-12-17 install) — 8 days before onset; clusteroperators Available
+(image-registry `Degraded` = registry `Removed` mode, pre-existing, unrelated)
+[evidence/ovnkube-node-inventory.txt:461-463,482]. Nothing changed near onset; the
+onset is the deliberate replicator load.
+
+### Service scan (RED + Four Golden Signals) — ns `pctr-107793`, 08:23:21–08:23:55Z (fan-in, TTL=255)
+
+- **Rate**: offered ≈ **664,442 pps** aggregate UDP/5000 1200 B (server
+  `InDatagrams + RcvbufErrors` Δ over 34 s [evidence/service-scan-pod-udp.txt:3,8]);
+  per-sender offered 84,021–86,769 pps (one sender sampled per node [ibid:4-6,9-11]);
+  plus 80,206 pps of 1:1 replies (server `OutDatagrams`).
+- **Errors**: **drop ratio 87.9 %** — delivered 80,206/s vs `RcvbufErrors`
+  584,236/s; every `InErrors` is a `RcvbufErrors` (socket rcvbuf full),
+  `SndbufErrors`=0; **zero** kernel backlog/NIC drops anywhere (`softnet_stat
+  dropped=0, time_squeeze=0` on all nodes [evidence/node-scan-analysis.txt]).
+  Restarts: 0 for all pctr pods; events: only scheduled Pull/Create/Start.
+- **Duration**: not measurable — UDP fire-and-forget, no application RTT
+  instrumentation (not applicable).
+- **Saturation**: server reports **505m = 12.6 % of its 4-CPU limit**
+  [evidence/workload-state-on.txt:30] while its current CPU (m0 cpu80) is
+  **91.7 % busy: 43.4 %si + 39.5 %sys + 6.8 %usr, 8.3 %idle**
+  [evidence/node-scan-analysis.txt:5-7]; senders report 660–958m (33–48 % of
+  2-CPU limits). Node grain shows nothing red: 9 %/11 %/6 % CPU
+  [evidence/workload-state-on.txt:34-36].
+
+### Resource scan (USE) — all 3 nodes, 12 s paired snapshots at 08:23:46–58Z under the same load
+
+| Resource | Utilization | Saturation | Errors |
+| --- | --- | --- | --- |
+| CPU softirq | m0 **4.23**, m1 **2.47**, m2 **1.43** CPU-cores (cluster **8.13** ≈ 2.8 % of 288 CPUs) [evidence/node-scan-analysis.txt:5,44,83] | m0 cpu80 43.4 %si (receiver's own CPU); a dozen+ m0 CPUs at 8–10 %si each (RSS-spread decap+ct); m1/m2 5–9 %si bands (unpinned sender threads); single-flow profile: sender CPU **0 %idle** at 152k pps (repo `evidence-single/`) | `lost=0` |
+| OVS datapath | lookups 1,976,023/s (m0) + 850,688/s (m1) + 471,970/s (m2) = **3.30M/s cluster**; masks/lookup 2.07–2.65; microflow-cache hit 44–59 % [evidence/node-scan-analysis.txt:32,71,110] | upcalls 6.4 / 80.4 / 30.3 per s (**≤0.01 %**) → ovs-vswitchd and ovnkube-node are NOT in the per-packet path | `lost=0` |
+| geneve encap/decap | m0 decap-in 372,946/s; m1 encap-out 244,311/s; m2 encap-out 136,667/s | — | — |
+| NET_RX softirq events | cluster **2.05M/s** (912k/714k/420k); NET_TX ≈ 0 — all per-packet work is RX-side | hot: m0 cpu80 101,591 events/s (receiver), m1 cpu64 21.7k/s, m2 cpu91 22.2k/s [evidence/node-scan-analysis.txt:29,68,107] | dropped=0, squeeze=0 |
+| conntrack | table churn: m1 **+11,483 entries/12 s** (new UDP flows+replies), m2 −2,709, m0 +319 | no table pressure (≈6–23k of default max) | none |
+| packet steering | **RPS disabled**: `rps_cpus=0` on all 978 (m0) / 3,409 (m1) / 2,215 (m2) queues, `rps_flow_cnt=0`; mlx5 (ConnectX) multi-queue RSS, IRQ affinity groups `0-23,48-71` (118 IRQs) / `24-47,72-95` (33) / `0-95` (8) | — | — |
+
+Cluster per-packet cost: 8.13 softirq-cores ÷ 744,648 pps (both directions) ≈
+**10.9 µs softirq CPU per packet end-to-end**; single-flow concentration: one CPU
+fully consumed at 152,185 pps → **6.6 µs/packet on the sendto() CPU**
+(repo `evidence-RESULTS.md` §single, `evidence-single/`).
+
+### Counterfactual — load OFF (necessity proof), 08:26:46Z
+
+`deploy/pctr-sender` scaled 8→0 (pre-approved) [evidence/loadoff-scale.txt:1-4];
+identical scans + 31 s server snmp window:
+
+| metric | load ON | load OFF | Δ |
+| --- | --- | --- | --- |
+| cluster softirq CPU-cores | 8.13 | 0.31 | −96 % |
+| cluster OVS lookups/s | 3,298,681 | 22,029 | −99.3 % |
+| geneve rx/tx per node | 373k / 244k / 137k pps | 26–60 pps | control-plane floor |
+| server delivered / dropped per s | 80,206 / 584,236 | 0 / 0 (counters frozen) | — |
+| server reported CPU | 505m | 1m | — |
+| hottest CPU %si | 43.4 % (m0 cpu80) | ≤ 7 % (housekeeping) | — |
+
+RPS remained `0` in both states — configuration constant, so the entire measured
+signature is attributable to the workload's per-packet datapath cost, not platform
+chatter. Restoring 8 replicas returns the exact signature (85.4k delivered/s,
+87.5 % dropped) [evidence/load-restore.txt:13-14].
+
+Captures (all under `evidence/`): `workload-state-on.txt`,
+`service-scan-pod-udp.txt`, `{m0,m1,m2}.loadon-node-scan.txt`,
+`node-scan-analysis.txt`, `loadoff-scale.txt`, `loadoff-service-scan.txt`,
+`{m0,m1,m2}.loadoff-node-scan.txt`, `node-scan-analysis-loadoff.txt`,
+`load-restore.txt`, `network-config.txt`, `netpol-and-ns.txt`,
+`ovnkube-node-inventory.txt`, plus capture script `node-scan-inner.sh` and
+analyzer `analyze-node-scan.py`. All commands bounded
+(`timeout 60–240 … | head -c 1048576` equivalent via file redirects); no
+truncation markers hit.
 
 ## Environment
 
@@ -94,14 +172,184 @@ replicator in ns `pctr-107793` was **explicitly pre-approved by the user**
   pctr-node-tracer DaemonSet). Internal image registry `Removed` →
   node-cached `ubi9/python-311` + scripts ConfigMap.
 
+### Runtime configuration pinned (read-only, 2026-12-30 08:21–08:24Z)
+
+- Gateway mode **local**: `--gateway-mode local --gateway-interface br-ex`
+  [evidence/ovnkube-node-inventory.txt:478]; network.operator
+  `gatewayConfig: {ipForwarding: Global, routingViaHost: true}` — this is the
+  effective mode (amendment to "shared gateway mode default" above).
+- MTU 1400: `clusterNetworkMTU: 1400` [evidence/network-config.txt:81]; ovnkube
+  config `MTU:1400`, `EncapType:geneve`, `EncapPort:6081`; "MTU (1500) of
+  network interface br-ex is big enough to deal with Geneve header overhead
+  (sum 1458)" [evidence/ovnkube-node-inventory.txt:503].
+- OVS **3.5.2-72.el9fdp.3**, datapath `system@ovs-system`; br-int
+  (`fail_mode: secure`) ↔ br-ex (`eno1np0`, mlx5) via patch ports; one geneve
+  tunnel per peer (`csum="true"`, `key=flow`, `local_ip` = node IP); management
+  port `ovn-k8s-mp0`; geneve port registers `packet_type=ptap`.
+- Conntrack zones: host **64000**, masquerade **64001**, plus per-port-pair
+  zones 37/38/39/41 (m0), 26/71/109/115/117/118 (m1), 76/29/81/78 (m2)
+  [evidence/m0.loadon-node-scan.txt:2924-2927].
+- Feature gates from parsed config: `EnableStatelessNetPol:false`,
+  `EnableUDPAggregation:true`, `ACLLoggingRateLimit:20`, hybrid overlay
+  disabled, single-stack IPv4, ipsec `Disabled`, policyAudit `rateLimit:20`,
+  `destination:"null"` [evidence/ovnkube-node-inventory.txt:482].
+- Host firewall: nft ruleset 415–416 lines per node; `iptables-save` 40 lines
+  (legacy stub) [evidence/m?.loadon-node-scan.txt, NFT_IPT_SIZE].
+- ovnkube-node DS: image digest `…@sha256:0c1d0672…d8f5` on all containers
+  (matches the pinned component), 3/3 nodes up-to-date; restart count 8 (sum
+  across 8 containers) since install, container start 2026-12-22 14:39:55Z
+  [evidence/ovnkube-node-inventory.txt:461-463,482].
+- NICs: mlx5 multi-queue; IRQ affinity sets `0-23,48-71` / `24-47,72-95` /
+  `0-95`; RSS active. RPS/`rps_flow_cnt` zero on all 6,602 queues.
+
 ## Hypotheses
 
-<!-- root-cause phase: fill (≥2 rows before convergence) -->
+| ID | Hypothesis | Prior | Supporting evidence | Refuting evidence | Discriminating test | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 | OVN-K stateful fast path: every pod-to-pod packet pays ct(zone,nat)+recirc (2–3 megaflow lookups per node-visit) + geneve encap/decap cross-node, all in softirq on the CPU that raised the packet; single-threaded workloads concentrate ~6.6 µs/pkt on one CPU and starve; softirq time is invisible to cgroup-based pod metrics | High | 22/22 sampled UDP megaflows carry `ct(zone=…,nat),recirc` [`evidence/m0.loadon-node-scan.txt:2924-2927`]; 3.30M lookups/s for ~745k pps; sender egress processed on its own CPU (repo `evidence-single/cpu-placement-probe.txt:13-18`); server CPU 91.7 % busy at 505m reported; upcalls ≤0.01 % | none found — survived the four refutation attempts listed at the bottom of this table | load-off counterfactual: softirq −96 %, lookups −99.3 % with all config constant [`evidence/node-scan-analysis-loadoff.txt`] | **confirmed** |
+| H2 | Boring systemic: RPS disabled platform-wide (and no other steering) makes the per-CPU concentration possible | Med-High | `rps_cpus=0` on all 6,602 queues [`evidence/node-scan-analysis.txt:36,75,114`]; placement follows the sendto() CPU | RPS-off alone costs nothing: load-off floor is 0.31 softirq-cores with RPS still 0 | load-on vs load-off with config constant | **confirmed as enabling systemic condition** (requires H1's per-packet cost to matter) |
+| H3 | Drops are a pure application receive-rate limit (single-threaded Python recv too slow) | Medium | offered 664k pps ≫ any single-threaded Python recv loop | single-flow: receiver cpu33 0 %idle with only 9 %usr — the recv loop had <10 % of its CPU; delivered 96.8k/s tracks CPU availability, not an intrinsic limit (repo `evidence-RESULTS.md` §single-flow) | per-CPU accounting of the receiver's usr vs si | **eliminated as sole cause** (partial contributor under 8× fan-in: even unstarved, one Python thread ≪ 664k pps — recorded honestly) |
+| H4 | NIC RSS steering concentrates traffic on one CPU | Med-Low | single-flow inbound lands on one RSS queue/CPU | egress placement is not an RSS decision: the pinned sender's cpu32 processes its own egress (~148k/s) while neighbors process ~nothing [`evidence-single/cpu-placement-probe.txt:13-18`]; fan-in inbound is RSS-spread over dozens of CPUs at 50–57k/s each | per-CPU `softnet_stat` vs sender PSR | **eliminated** (RX-side RSS *spreading* is part of the mechanism; RSS never causes the egress concentration) |
+| H5 | Netfilter policy ruleset alone (nft/iptables chains) | Low-Med | OVS `ct()` invokes netfilter conntrack | rulesets tiny (415–416 nft lines, 40 iptables lines/node); cost scales with pps, not rules; upcalls ≈0; precise in-softirq split unmeasurable without `perf` (absent on RHCOS) | ruleset size vs cost; `perf` (unavailable) | **unlikely — bounded, residual uncertainty recorded** |
+| H6 | ovn-acl-logging overhead | Low | — | ns `pctr-107793` has no ACL-logging annotation [`evidence/netpol-and-ns.txt`]; no audit-log activity in ovnkube logs; `ACLLoggingRateLimit:20` even if enabled | annotation check + log grep [`evidence/ovnkube-node-inventory.txt:474+`] | **eliminated** |
+| H7 | Network policies force conntrack on this path | Low | — | 0 netpols in `pctr-107793` (168 exist cluster-wide, none applicable) [`evidence/netpol-and-ns.txt:3,6`]; ct+recirc appears on the default-allow path regardless | netpol inventory vs megaflow dump | **eliminated** |
+| H8 | MTU/PMTUD upcall storms | Low | `check_pkt_len(size=1414,…)` present in megaflows | upcalls ≤0.01 %; 1200 B payload < 1400 geneve MTU; `FragFails=0`; ICMP InMsgs = 24 cumulative [`evidence/m0.loadon-node-scan.txt` SNMP_IP_ICMP] | upcall counters + snmp | **eliminated** |
+| H9 | ovnkube-node pod (userspace) in the packet path | Low | — | upcalls 6–80/s per node; ovnkube-node pods at 9–13m CPU [`evidence/ovnkube-node-inventory.txt:469-471`] | upcall rate + `kubectl top` | **eliminated** |
+| H10 | TTL=255 megaflow split causes the throughput regression | Low | TTL=255 replies occupy their own megaflows (`…,ttl=255,…` → own bucket, decap at ttl=254) | fault vs baseline within ±2 % on every metric (repo `evidence-RESULTS.md`) | fault/baseline A-B | **eliminated** (structurally real, performance-inert on this datapath) |
+
+Refutation summary for the leading hypothesis (H1, enabled by H2): it survived
+(1) the load-off counterfactual — removing the workload removes 96–99.3 % of the
+measured cost while every platform config stays constant; (2) the netpol/ACL
+negative checks — the ct+recirc fast path exists with zero policies; (3) the
+upcall check — userspace daemons exonerated (≤0.01 %); (4) the RSS placement
+check — egress concentration is a softirq-placement property, not a NIC decision.
+H3's partial role under 8× fan-in is recorded, not waved away.
 
 ## Root cause
 
-<!-- root-cause phase: fill -->
+### Proximate cause
+
+Trigger → mechanism → observable failure, every link cited:
+
+1. **Trigger** — a high-rate single-source pod-to-pod UDP stream (VGF-style;
+   replicator fan-in: 8 senders × ~85k pps = 664k pps aggregate, or the
+   single-flow profile: one pinned thread at 152,185 pps) plus a 1:1 reply
+   stream (80k/s), all through the default OVN-K pod network (headless
+   service → pod IP; no service VIP, no SNAT path)
+   [`evidence/service-scan-pod-udp.txt`].
+2. **Per-packet in-kernel pipeline (by design)** — every packet, in every
+   direction, on every node it visits, executes: megaflow lookup →
+   `ct(zone=<per-port-pair>,nat)` conntrack commit + NAT lookup →
+   `recirc()` → second lookup → route; cross-node packets additionally get
+   geneve-encap on the egress node and decap + re-ct on the ingress node.
+   Every sampled UDP megaflow carries `ct(zone=…,nat),recirc(…)` — e.g.
+   sender egress `in_port(25) … actions:ct(zone=38,nat),recirc(0x1506cb)`
+   with 22.97M packets counted
+   [`evidence/m0.loadon-node-scan.txt:2924`]; TTL=255 replies get their own
+   bucket → `ct_clear,check_pkt_len(size=1414,…),le(set(tunnel(…geneve…)),
+   set(ipv4(ttl=254)))` [`evidence/m0.loadon-node-scan.txt:2929`]; decap side
+   `tunnel(…geneve…) … actions:set(ipv4(ttl=62)) … le(ct(zone=41,nat),
+   recirc(…))` [`evidence/m0.loadon-node-scan.txt:2950`] and the reply-decap
+   at `ttl=254` on m2 with 2.75M packets
+   [`evidence/m2.loadon-node-scan.txt:5597`]. Aggregate: **3.30M lookups/s
+   cluster-wide for ~745k pps ≈ 4.4 megaflow lookups per packet
+   end-to-end**, 2.07–2.65 masks walked per lookup (7.45 on the single-flow
+   sender node), upcalls ≤0.01 % — the whole pipeline is in-kernel.
+3. **CPU placement of the work** — with RPS disabled on every queue of every
+   interface on all 3 nodes (6,602 queues, all `rps_cpus=0`), per-packet
+   processing runs on the CPU that raises the packet: for pod egress, the CPU
+   that executed `sendto()` (veth xmit → `netif_rx` on the same CPU); for
+   inbound, the RSS-chosen mlx5 IRQ CPU. Egress placement proven directly:
+   the pinned sender's own cpu32 processes ~148k pkt/s ≈ its own send rate
+   while cpu31/33/34 process ~nothing
+   [`evidence-single/cpu-placement-probe.txt:13-18`]. Under fan-in the
+   receiver's own CPU (m0 cpu80) processes 92,229 pkt/s ≈ its own 80k
+   replies/s, while inbound is RSS-spread over dozens of CPUs at 50–57k/s
+   each [`evidence/node-scan-analysis.txt:12-27`].
+4. **Saturation and starvation** — per-packet cost ≈ **6.6 µs of CPU**
+   (single-flow: one CPU fully consumed at 152,185 pps — 0 %idle,
+   58.9 %si + 34.8 %sys). The sender thread competes with the softirq for
+   its own packets → tops out at 152k pps. The single-threaded receiver
+   competes with the softirq for its own replies (fan-in cpu80: 43.4 %si +
+   39.5 %sys, 8.3 %idle; single-flow cpu33: 42.3 %si + 46.3 %sys, 0 %idle
+   with only 9 %usr for the recv loop) → drains 80–97k/s against
+   152k–664k offered → socket rcvbuf fills → kernel drops at the socket:
+   **36.4 % (single) / 87.9 % (fan-in) `RcvbufErrors`**
+   [`evidence/service-scan-pod-udp.txt:3,8`]. Every dropped packet has
+   already paid the full datapath cost on arrival — ~88 % of m0's inbound
+   datapath work is spent on packets discarded at the last step. No
+   backlog/NIC drops anywhere (`softnet_stat dropped=0, squeeze=0`), so
+   link-level metrics stay green.
+5. **Invisibility** — softirq time is accounted per-CPU in
+   ksoftirqd/interrupt context, never to the pod's cgroup; kubelet /
+   metrics-server / `kubectl top` bill each pod only its threads' user+sys
+   time: sender 380m (19 % of limit), server 505m (12.6 %) while the CPUs
+   they run on are 92–100 % busy. Node metrics dilute the same cost over 96
+   CPUs (9 %/11 %/6 % node CPU). Every dashboard an operator watches says
+   "healthy" while the CPUs doing all the work are pegged — the reported
+   production symptom ("drops at ~25 % reported CPU").
+
+### Systemic / latent conditions (the why-chain)
+
+1. **Why does every packet hit conntrack+recirc?** OVN-Kubernetes' stateful
+   distributed-ACL design: even with **zero network policies** in the
+   namespace (verified) and `EnableStatelessNetPol:false`, every logical
+   port pair gets per-pair conntrack zones (37/38/39/41 on m0; 26/71/109/115/
+   117/118 on m1; 76/29/81/78 on m2; host 64000; masquerade 64001) with
+   commit+recirc in the fast path. *(Zone-allocation rationale and intended
+   behavior: upstream-research phase.)*
+2. **Why is the work concentrated on one CPU?** RHCOS/OVN-K defaults: RPS is
+   never enabled on veth/geneve/bridge interfaces (6,602 queues zeroed) and
+   a single 5-tuple cannot RSS-spread; egress processing is intrinsically
+   tied to the `sendto()` CPU. No OCP knob surfaces this. *(Steering
+   counterfactual: replicator phase — the target is read-only.)*
+3. **Why ~6.6 µs/packet?** The composed cost of ct commit + NAT lookup +
+   2 recirc lookups (× mask walks) + geneve encap/decap + netfilter hooks on
+   kernel 5.14.0-687 / OVS 3.5.2. *(Exact in-softirq CPU split needs `perf`,
+   absent on RHCOS nodes — open question.)*
+4. **Why undetected?** Container CPU accounting structurally excludes
+   softirq; node dashboards average over 96 CPUs; nothing in the stack alerts
+   on per-CPU %si; the application's own telemetry reports idle. The failure
+   mode is structurally invisible to every standard metric.
+5. **Why does it manifest as packet loss?** The kernel drops at the socket
+   rcvbuf only *after* paying the full pipeline cost, so the loss presents as
+   "receiver too slow at 12–19 % reported CPU" — pointing the operator at the
+   application while the actual constraint is the datapath consuming the
+   application's own CPU.
+
+Classification note for phase 2: this is stock OVN-Kubernetes fast-path cost
++ kernel placement defaults + a container-metrics observability gap — no
+target drift was found (stock DaemonSet/config, RPS=0 is the default).
+Upstream TRACE to classify (`upstream-defect` vs `usage-violation` vs
+`environment`) and pin the design rationale at ovn-kubernetes @ 4.22.25.
 
 ## Confidence and open questions
 
-<!-- root-cause phase: fill -->
+**Confidence: high** for the mechanism (H1 enabled by H2). Every link of the
+trigger → mechanism → failure chain is evidenced on the live target through the
+environment wrapper, the load-off counterfactual is clean (−96 %/−99.3 % with all
+platform config constant), and eight competing explanations are eliminated with
+recorded negative evidence in the Hypothesis Matrix.
+
+Not established — handed to later phases:
+
+- **Exact in-softirq CPU split** (OVS ct vs geneve encap vs netfilter hooks):
+  needs `perf`, absent on RHCOS nodes; the replicator can approximate via
+  differential profiles. One datapoint already suggests encap is not dominant
+  at paced rates: the same-node sender achieves the same send rate as
+  cross-node senders (84.0k vs 86.0/86.8k pps
+  [`evidence/service-scan-pod-udp.txt:4-6,9-11`]).
+- **Conntrack zone-allocation logic and design rationale** for the per-port-pair
+  ct fast path with zero policies — upstream-research (ovn-kubernetes @ OCP
+  4.22.25, image digest pinned in the header).
+- **RPS/steering counterfactual** (would enabling RPS or flow steering relieve
+  the single-CPU saturation?) — the target is read-only; replicator phase.
+- **`EnableUDPAggregation:true`** — whether it is expected to engage on this
+  path and why it does not appear to.
+- **ovnkube-node ×8 restarts** (symmetric on all nodes, last start
+  2026-12-22 14:39:55Z — install-window churn; unrelated to the mechanism;
+  verify MCO history only if the report needs it).
+
+Uncertainty bound: H5's residual (in-softirq attribution) does not change the
+causal chain — every candidate component belongs to the same per-packet
+pipeline whose aggregate cost is measured; only their relative weights are open.

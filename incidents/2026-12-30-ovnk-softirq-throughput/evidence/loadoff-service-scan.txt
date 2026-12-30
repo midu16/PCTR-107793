@@ -1,0 +1,11 @@
+2026-12-30T08:27:34Z load-off service scan start
+server UDP_SNMP t0: Udp: 41575360 0 302010645 41575360 302010645 0 0 0 0
+2026-12-30T08:28:05Z load-off service scan end
+server UDP_SNMP t1: Udp: 41575360 0 302010645 41575360 302010645 0 0 0 0
+
+== kubectl top pod -n pctr-107793 (load off) ==
+NAME                          CPU(cores)   MEMORY(bytes)   
+pctr-node-tracer-rg6m7        1m           5Mi             
+pctr-node-tracer-rm7gt        1m           5Mi             
+pctr-node-tracer-wx4ww        1m           5Mi             
+pctr-server-58ff88964-klkd7   1m           6Mi             

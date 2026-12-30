@@ -1,0 +1,14 @@
+2026-12-30T08:28:28Z RESTORE: scaling deploy/pctr-sender 0->8 (leave cluster as found: fan-in load RUNNING)
+deployment.apps/pctr-sender scaled
+2026-12-30T08:29:09Z pods after restore:
+NAME                           READY   STATUS    RESTARTS   AGE   IP             NODE                  NOMINATED NODE   READINESS GATES
+pctr-sender-786bfd8476-7cgs4   1/1     Running   0          41s   172.20.0.85    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-dql7g   1/1     Running   0          41s   172.22.0.152   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-jm75j   1/1     Running   0          41s   172.22.0.150   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-pjjxj   1/1     Running   0          41s   172.22.0.151   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-q6274   1/1     Running   0          41s   172.21.0.118   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-qhph9   1/1     Running   0          41s   172.21.0.119   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-tbjnn   1/1     Running   0          41s   172.20.0.84    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-z25vq   1/1     Running   0          41s   172.20.0.86    m2.ngc686.lab.local   <none>           <none>
+server UDP_SNMP t0: Udp: 44864482 0 325286426 44864482 325286426 0 0 0 0
+server UDP_SNMP t1: Udp: 46146011 0 334274621 46146011 334274621 0 0 0 0

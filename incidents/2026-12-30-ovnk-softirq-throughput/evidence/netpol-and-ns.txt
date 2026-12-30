@@ -1,0 +1,38 @@
+captured 2026-12-30T08:22:04Z
+== netpol cluster-wide count ==
+168
+
+== netpol in pctr-107793 ==
+No resources found in pctr-107793 namespace.
+
+== ns pctr-107793 -o yaml ==
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","kind":"Namespace","metadata":{"annotations":{},"labels":{"app":"pctr-107793-replicator"},"name":"pctr-107793"}}
+    openshift.io/sa.scc.mcs: s0:c30,c0
+    openshift.io/sa.scc.supplemental-groups: 1000870000/10000
+    openshift.io/sa.scc.uid-range: 1000870000/10000
+    security.openshift.io/MinimallySufficientPodSecurityStandard: privileged
+  creationTimestamp: "2026-12-30T07:40:09Z"
+  labels:
+    app: pctr-107793-replicator
+    kubernetes.io/metadata.name: pctr-107793
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: privileged
+    pod-security.kubernetes.io/warn-version: latest
+  name: pctr-107793
+  resourceVersion: "9175839"
+  uid: 0daba453-be45-448c-b8cf-4b28eda1558f
+spec:
+  finalizers:
+  - kubernetes
+status:
+  phase: Active
+
+== admin networkpolicy / baseline ==
+error: the server doesn't have a resource type "adminpolicy"
+No resources found

@@ -1,0 +1,504 @@
+captured 2026-12-30T08:23:18Z
+== network.operator cluster -o yaml (gatewayMode / ovnkubernetesConfig) ==
+apiVersion: operator.openshift.io/v1
+kind: Network
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"operator.openshift.io/v1","kind":"Network","metadata":{"annotations":{},"name":"cluster"},"spec":{"defaultNetwork":{"ovnKubernetesConfig":{"egressIPConfig":{"reachabilityTotalTimeoutSeconds":1},"gatewayConfig":{"ipForwarding":"Global","routingViaHost":true}}},"useMultiNetworkPolicy":true}}
+  creationTimestamp: "2026-12-17T09:21:31Z"
+  generation: 4
+  name: cluster
+  resourceVersion: "3731659"
+  uid: 3ac63200-575e-4b61-a869-fdfa297d7cec
+spec:
+  additionalRoutingCapabilities:
+    providers:
+    - FRR
+  clusterNetwork:
+  - cidr: 172.20.0.0/14
+    hostPrefix: 23
+  defaultNetwork:
+    ovnKubernetesConfig:
+      egressIPConfig:
+        reachabilityTotalTimeoutSeconds: 1
+      gatewayConfig:
+        ipForwarding: Global
+        ipv4: {}
+        ipv6: {}
+        routingViaHost: true
+      genevePort: 6081
+      ipsecConfig:
+        mode: Disabled
+      mtu: 1400
+      policyAuditConfig:
+        destination: "null"
+        maxFileSize: 50
+        maxLogFiles: 5
+        rateLimit: 20
+        syslogFacility: local0
+    type: OVNKubernetes
+  deployKubeProxy: false
+  disableMultiNetwork: false
+  disableNetworkDiagnostics: false
+  logLevel: Normal
+  managementState: Managed
+  observedConfig: null
+  operatorLogLevel: Normal
+  serviceNetwork:
+  - 172.30.0.0/16
+  unsupportedConfigOverrides: null
+  useMultiNetworkPolicy: true
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-18T11:01:44Z"
+    message: ""
+    reason: ""
+    status: "False"
+    type: Degraded
+  - lastTransitionTime: "2026-12-17T09:21:31Z"
+    message: ""
+    reason: ""
+    status: "True"
+    type: Upgradeable
+  - lastTransitionTime: "2026-12-17T09:21:31Z"
+    message: ""
+    reason: ""
+    status: "False"
+    type: ManagementStateDegraded
+  - lastTransitionTime: "2026-12-22T14:12:38Z"
+    message: ""
+    reason: ""
+    status: "False"
+    type: Progressing
+  - lastTransitionTime: "2026-12-17T09:22:44Z"
+    message: ""
+    reason: ""
+    status: "True"
+    type: Available
+  version: 4.22.25
+
+== describe ds ovnkube-node ==
+Name:           ovnkube-node
+Namespace:      openshift-ovn-kubernetes
+Selector:       app=ovnkube-node
+Node-Selector:  kubernetes.io/os=linux
+Labels:         networkoperator.openshift.io/generates-operator-status=stand-alone
+Annotations:    deprecated.daemonset.template.generation: 6
+                kubernetes.io/description: This daemonset launches the ovn-kubernetes per node networking components.
+                networkoperator.openshift.io/cluster-network-cidr: 172.20.0.0/14
+                networkoperator.openshift.io/default-masquerade-network-cidrs: 169.254.0.0/17,fd69::/112
+                networkoperator.openshift.io/hybrid-overlay-status: disabled
+                networkoperator.openshift.io/ip-family-mode: single-stack
+                release.openshift.io/version: 4.22.25
+Desired Number of Nodes Scheduled: 3
+Current Number of Nodes Scheduled: 3
+Number of Nodes Scheduled with Up-to-date Pods: 3
+Number of Nodes Scheduled with Available Pods: 3
+Number of Nodes Misscheduled: 0
+Pods Status:  3 Running / 0 Waiting / 0 Succeeded / 0 Failed
+Pod Template:
+  Labels:           app=ovnkube-node
+                    component=network
+                    kubernetes.io/os=linux
+                    openshift.io/component=network
+                    ovn-db-pod=true
+                    type=infra
+  Annotations:      cluster-autoscaler.kubernetes.io/enable-ds-eviction: false
+                    kubectl.kubernetes.io/default-container: ovnkube-controller
+                    network.operator.openshift.io/ovnkube-node-config-hash: c2887b1a8aeaf4b7407c7a9700aba81cf8c84308
+                    network.operator.openshift.io/ovnkube-script-lib-hash: 0e3324dc0320decb9d936ab1f835b4f1bf0dd6cc
+                    networkoperator.openshift.io/cluster-network-cidr: 172.20.0.0/14
+                    networkoperator.openshift.io/hybrid-overlay-status: disabled
+                    networkoperator.openshift.io/ip-family-mode: single-stack
+                    target.workload.openshift.io/management: {"effect": "PreferredDuringScheduling"}
+  Service Account:  ovn-kubernetes-node
+  Init Containers:
+   kubecfg-setup:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      cat << EOF > /etc/ovn/kubeconfig
+      apiVersion: v1
+      clusters:
+        - cluster:
+            certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            server: https://api-int.ngc686.lab.local:6443
+          name: default-cluster
+      contexts:
+        - context:
+            cluster: default-cluster
+            namespace: default
+            user: default-auth
+          name: default-context
+      current-context: default-context
+      kind: Config
+      preferences: {}
+      users:
+        - name: default-auth
+          user:
+            client-certificate: /etc/ovn/ovnkube-node-certs/ovnkube-client-current.pem
+            client-key: /etc/ovn/ovnkube-node-certs/ovnkube-client-current.pem
+      EOF
+      
+    Environment:  <none>
+    Mounts:
+      /etc/ovn/ from etc-openvswitch (rw)
+  Containers:
+   ovn-controller:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      set -e
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      start-ovn-controller ${OVN_LOG_LEVEL}
+      
+    Requests:
+      cpu:     10m
+      memory:  300Mi
+    Environment:
+      OVN_LOG_LEVEL:  info
+      K8S_NODE:        (v1:spec.nodeName)
+    Mounts:
+      /dev/log from log-socket (rw)
+      /env from env-overrides (rw)
+      /etc/openvswitch from etc-openvswitch (rw)
+      /etc/ovn/ from etc-openvswitch (rw)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/openvswitch from run-openvswitch (rw)
+      /run/ovn/ from run-ovn (rw)
+      /var/lib/openvswitch from var-lib-openvswitch (rw)
+      /var/log/ovn/ from node-log (rw)
+   ovn-acl-logging:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      set -euo pipefail
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      start-audit-log-rotation
+      
+    Requests:
+      cpu:        10m
+      memory:     20Mi
+    Environment:  <none>
+    Mounts:
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/ovn/ from run-ovn (rw)
+      /var/log/ovn/ from node-log (rw)
+   kube-rbac-proxy-node:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7de09089cbedefa1bdc705482b3657b07ad5a8fcf3806ddcf3414e71dce5cd9b
+    Port:       9103/TCP (https)
+    Host Port:  0/TCP (https)
+    Command:
+      /bin/bash
+      -c
+      #!/bin/bash
+      set -euo pipefail
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      start-rbac-proxy-node ovn-node-metrics 9103 29103 /etc/pki/tls/metrics-cert/tls.key /etc/pki/tls/metrics-cert/tls.crt
+      
+    Requests:
+      cpu:        10m
+      memory:     20Mi
+    Environment:  <none>
+    Mounts:
+      /etc/pki/tls/metrics-cert from ovn-node-metrics-cert (ro)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+   kube-rbac-proxy-ovn-metrics:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7de09089cbedefa1bdc705482b3657b07ad5a8fcf3806ddcf3414e71dce5cd9b
+    Port:       9105/TCP (https)
+    Host Port:  0/TCP (https)
+    Command:
+      /bin/bash
+      -c
+      #!/bin/bash
+      set -euo pipefail
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      start-rbac-proxy-node ovn-metrics 9105 29105 /etc/pki/tls/metrics-cert/tls.key /etc/pki/tls/metrics-cert/tls.crt
+      
+    Requests:
+      cpu:        10m
+      memory:     20Mi
+    Environment:  <none>
+    Mounts:
+      /etc/pki/tls/metrics-cert from ovn-node-metrics-cert (ro)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+   northd:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      set -xem
+      if [[ -f /env/_master ]]; then
+        set -o allexport
+        source /env/_master
+        set +o allexport
+      fi
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      
+      trap quit-ovn-northd TERM INT
+      start-ovn-northd "${OVN_LOG_LEVEL}"
+      
+    Requests:
+      cpu:     10m
+      memory:  70Mi
+    Environment:
+      OVN_LOG_LEVEL:  info
+    Mounts:
+      /env from env-overrides (rw)
+      /etc/ovn from etc-openvswitch (rw)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/ovn/ from run-ovn (rw)
+      /var/log/ovn from node-log (rw)
+   nbdb:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      set -xem
+      if [[ -f /env/_master ]]; then
+        set -o allexport
+        source /env/_master
+        set +o allexport
+      fi
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      
+      trap quit-nbdb TERM INT
+      start-nbdb ${OVN_LOG_LEVEL}
+      
+    Requests:
+      cpu:      10m
+      memory:   300Mi
+    Readiness:  exec [/bin/bash -c set -xeo pipefail
+. /ovnkube-lib/ovnkube-lib.sh || exit 1
+ovndb-readiness-probe "nb"
+] delay=10s timeout=5s period=10s #success=1 #failure=3
+    Environment:
+      OVN_LOG_LEVEL:  info
+      K8S_NODE:        (v1:spec.nodeName)
+    Mounts:
+      /env from env-overrides (rw)
+      /etc/ovn/ from etc-openvswitch (rw)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/ovn/ from run-ovn (rw)
+      /var/log/ovn from node-log (rw)
+   sbdb:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/bash
+      -c
+      set -xem
+      if [[ -f /env/_master ]]; then
+        set -o allexport
+        source /env/_master
+        set +o allexport
+      fi
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      
+      trap quit-sbdb TERM INT
+      start-sbdb ${OVN_LOG_LEVEL}
+      
+    Requests:
+      cpu:      10m
+      memory:   300Mi
+    Readiness:  exec [/bin/bash -c set -xeo pipefail
+. /ovnkube-lib/ovnkube-lib.sh || exit 1
+ovndb-readiness-probe "sb"
+] delay=10s timeout=5s period=10s #success=1 #failure=3
+    Environment:
+      OVN_LOG_LEVEL:  info
+    Mounts:
+      /env from env-overrides (rw)
+      /etc/ovn/ from etc-openvswitch (rw)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/ovn/ from run-ovn (rw)
+      /var/log/ovn from node-log (rw)
+   ovnkube-controller:
+    Image:      quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+    Port:       29105/TCP (ovnmetrics-port)
+    Host Port:  0/TCP (ovnmetrics-port)
+    Command:
+      /bin/bash
+      -c
+      set -xe
+      . /ovnkube-lib/ovnkube-lib.sh || exit 1
+      start-ovnkube-node ${OVN_KUBE_LOG_LEVEL} 29103 29105
+      
+    Requests:
+      cpu:      10m
+      memory:   600Mi
+    Readiness:  exec [/bin/bash -c #!/bin/bash
+test -f /etc/cni/net.d/10-ovn-kubernetes.conf
+] delay=5s timeout=1s period=30s #success=1 #failure=3
+    Environment:
+      KUBERNETES_SERVICE_PORT:          6443
+      KUBERNETES_SERVICE_HOST:          api-int.ngc686.lab.local
+      OVN_CONTROLLER_INACTIVITY_PROBE:  180000
+      OVN_KUBE_LOG_LEVEL:               4
+      OVN_NODE_MODE:                    full
+      K8S_NODE:                          (v1:spec.nodeName)
+      POD_NAME:                          (v1:metadata.name)
+    Mounts:
+      /cni-bin-dir from host-cni-bin (rw)
+      /env from env-overrides (rw)
+      /etc/cni/net.d from host-cni-netd (rw)
+      /etc/openvswitch from etc-openvswitch (rw)
+      /etc/ovn/ from etc-openvswitch (rw)
+      /etc/systemd/system from systemd-units (ro)
+      /host from host-slash (ro)
+      /ovnkube-lib from ovnkube-script-lib (rw)
+      /run/netns from host-run-netns (ro)
+      /run/openvswitch from run-openvswitch (rw)
+      /run/ovn-kubernetes/ from host-run-ovn-kubernetes (rw)
+      /run/ovn/ from run-ovn (rw)
+      /run/ovnkube-config/ from ovnkube-config (rw)
+      /run/systemd/private from run-systemd (ro,path="private")
+      /var/lib/cni/networks/ovn-k8s-cni-overlay from host-var-lib-cni-networks-ovn-kubernetes (rw)
+      /var/lib/kubelet from host-kubelet (ro)
+      /var/lib/openvswitch from var-lib-openvswitch (rw)
+      /var/log/ovnkube/ from etc-openvswitch (rw)
+  Volumes:
+   host-kubelet:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/lib/kubelet
+    HostPathType:  
+   systemd-units:
+    Type:          HostPath (bare host directory volume)
+    Path:          /etc/systemd/system
+    HostPathType:  
+   host-slash:
+    Type:          HostPath (bare host directory volume)
+    Path:          /
+    HostPathType:  
+   host-run-netns:
+    Type:          HostPath (bare host directory volume)
+    Path:          /run/netns
+    HostPathType:  
+   run-systemd:
+    Type:          HostPath (bare host directory volume)
+    Path:          /run/systemd
+    HostPathType:  
+   var-lib-openvswitch:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/lib/openvswitch/data
+    HostPathType:  
+   etc-openvswitch:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/lib/ovn-ic/etc
+    HostPathType:  
+   run-openvswitch:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/run/openvswitch
+    HostPathType:  
+   run-ovn:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/run/ovn-ic
+    HostPathType:  
+   node-log:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/log/ovn
+    HostPathType:  
+   log-socket:
+    Type:          HostPath (bare host directory volume)
+    Path:          /dev/log
+    HostPathType:  
+   host-run-ovn-kubernetes:
+    Type:          HostPath (bare host directory volume)
+    Path:          /run/ovn-kubernetes
+    HostPathType:  
+   host-cni-bin:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/lib/cni/bin
+    HostPathType:  
+   host-cni-netd:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/run/multus/cni/net.d
+    HostPathType:  
+   host-var-lib-cni-networks-ovn-kubernetes:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/lib/cni/networks/ovn-k8s-cni-overlay
+    HostPathType:  
+   ovnkube-config:
+    Type:      ConfigMap (a volume populated by a ConfigMap)
+    Name:      ovnkube-config
+    Optional:  false
+   env-overrides:
+    Type:      ConfigMap (a volume populated by a ConfigMap)
+    Name:      env-overrides
+    Optional:  true
+   ovn-node-metrics-cert:
+    Type:        Secret (a volume populated by a Secret)
+    SecretName:  ovn-node-metrics-cert
+    Optional:    true
+   ovnkube-script-lib:
+    Type:               ConfigMap (a volume populated by a ConfigMap)
+    Name:               ovnkube-script-lib
+    Optional:           false
+  Priority Class Name:  system-node-critical
+  Node-Selectors:       kubernetes.io/os=linux
+  Tolerations:          op=Exists
+Events:                 <none>
+
+== openshift-ovn-kubernetes pods -o wide ==
+NAME                                     READY   STATUS    RESTARTS   AGE     IP            NODE                  NOMINATED NODE   READINESS GATES
+ovnkube-control-plane-695bf79cd9-49m4j   2/2     Running   0          7d18h   10.6.80.118   m1.ngc686.lab.local   <none>           <none>
+ovnkube-control-plane-695bf79cd9-7k4hr   2/2     Running   0          7d17h   10.6.80.119   m2.ngc686.lab.local   <none>           <none>
+ovnkube-node-97nzg                       8/8     Running   8          7d18h   10.6.80.118   m1.ngc686.lab.local   <none>           <none>
+ovnkube-node-pgdmd                       8/8     Running   8          7d18h   10.6.80.116   m0.ngc686.lab.local   <none>           <none>
+ovnkube-node-r2kcd                       8/8     Running   8          7d18h   10.6.80.119   m2.ngc686.lab.local   <none>           <none>
+
+== kubectl top pod -n openshift-ovn-kubernetes ==
+NAME                                     CPU(cores)   MEMORY(bytes)   
+ovnkube-control-plane-695bf79cd9-49m4j   3m           113Mi           
+ovnkube-control-plane-695bf79cd9-7k4hr   1m           38Mi            
+ovnkube-node-97nzg                       9m           478Mi           
+ovnkube-node-pgdmd                       13m          368Mi           
+ovnkube-node-r2kcd                       13m          427Mi           
+
+== ovnkube-node (m0) log grep for gateway/mtu/mode/acl ==
+pod: ovnkube-node-pgdmd
+++ controller_logfile=/var/log/ovn/acl-audit-log.log
++ gateway_interface=br-ex
++ OVN_NODE_MODE=full
++ gateway_mode_flags='--gateway-mode local --gateway-interface br-ex'
++ ovn_v4_masquerade_subnet_opt='--gateway-v4-masquerade-subnet 169.254.0.0/17'
++ ovn_v6_masquerade_subnet_opt='--gateway-v6-masquerade-subnet fd69::/112'
++ exec /usr/bin/ovnkube --init-ovnkube-controller m0.ngc686.lab.local --init-node m0.ngc686.lab.local --config-file=/run/ovnkube-config/ovnkube.conf --ovn-empty-lb-events --loglevel 4 --inactivity-probe=180000 --gateway-mode local --gateway-interface br-ex --metrics-bind-address 127.0.0.1:29103 --ovn-metrics-bind-address 127.0.0.1:29105 --metrics-enable-pprof --metrics-enable-config-duration --export-ovs-metrics --disable-snat-multiple-gws --zone m0.ngc686.lab.local --enable-multicast --acl-logging-rate-limit 20 --bootstrap-kubeconfig=/var/lib/kubelet/kubeconfig --cert-dir=/etc/ovn/ovnkube-node-certs --cert-duration=24h --gateway-v4-masquerade-subnet 169.254.0.0/17 --gateway-v6-masquerade-subnet fd69::/112 --egressip-reachability-total-timeout 1 --enable-multi-networkpolicy
+I1222 14:39:55.948728   12617 config.go:2801] Parsed config: {Default:{MTU:1400 RoutableMTU:0 ConntrackZone:64000 HostMasqConntrackZone:0 OVNMasqConntrackZone:0 HostNodePortConntrackZone:0 ReassemblyConntrackZone:0 EncapType:geneve EncapIP: EffectiveEncapIP: EncapPort:6081 InactivityProbe:100000 OpenFlowProbe:0 OfctrlWaitBeforeClear:0 MonitorAll:true OVSDBTxnTimeout:1m40s LFlowCacheEnable:true LFlowCacheLimit:0 LFlowCacheLimitKb:1048576 RawClusterSubnets:172.20.0.0/14/23 ClusterSubnets:[] EnableUDPAggregation:true RawUDNAllowedDefaultServices:default/kubernetes,openshift-dns/dns-default UDNAllowedDefaultServices:[] Transport: ClusterDefaultNADName: ClusterDefaultNetworkNAD:0x2159f9694b40} Logging:{File: CNIFile: LibovsdbFile:/var/log/ovnkube/libovsdb.log Level:4 LogFileMaxSize:100 LogFileMaxBackups:5 LogFileMaxAge:0 ACLLoggingRateLimit:20} Monitoring:{RawNetFlowTargets: RawSFlowTargets: RawIPFIXTargets: NetFlowTargets:[] SFlowTargets:[] IPFIXTargets:[]} IPFIX:{Sampling:400 CacheActiveTimeout:60 CacheMaxFlows:0} CNI:{ConfDir:/etc/cni/net.d Plugin:ovn-k8s-cni-overlay} OVNKubernetesFeature:{EnableAdminNetworkPolicy:true EnableEgressIP:true EgressIPReachabiltyTotalTimeout:1 EnableEgressFirewall:true EnableEgressQoS:true EnableEgressService:true EgressIPNodeHealthCheckPort:9107 EnableMultiNetwork:true EnableNetworkSegmentation:true EnableNetworkConnect:false EnableUplink:false EnablePreconfiguredUDNAddresses:true EnableRouteAdvertisements:false EnableEVPN:false EnableMultiNetworkPolicy:false EnableStatelessNetPol:false EnableMultiExternalGateway:true EnablePersistentIPs:false EnableDNSNameResolver:false EnableServiceTemplateSupport:false EnableObservability:false EnableNetworkQoS:false AllowICMPNetworkPolicy:false AdvertisedUDNIsolationMode:strict EnableDynamicUDNAllocation:false UDNDeletionGracePeriod:2m0s} Kubernetes:{BootstrapKubeconfig: CertDir: CertDuration:10m0s Kubeconfig: CACert: CACertData: CAData:[] APIServer:https://api-int.ngc686.lab.local:6443 Token: TokenFile: CompatServiceCIDR: RawServiceCIDRs:172.30.0.0/16 ServiceCIDRs:[] OVNConfigNamespace:openshift-ovn-kubernetes OVNEmptyLbEvents:false RawNoHostSubnetNodes: NoHostSubnetNodes:<nil> HostNetworkNamespace:openshift-host-network DisableRequestedChassis:false PlatformType:BareMetal HealthzBindAddress:0.0.0.0:10256 CompatMetricsBindAddress: CompatOVNMetricsBindAddress: CompatMetricsEnablePprof:false DNSServiceNamespace:openshift-dns DNSServiceName:dns-default} Metrics:{BindAddress: OVNMetricsBindAddress: ExportOVSMetrics:false EnablePprof:false NodeServerPrivKey: NodeServerCert: EnableConfigDuration:false EnableScaleMetrics:false} TLS:{MinVersion: CipherSuites: ApplyOptions:<nil>} OvnNorth:{PrivKey: Cert: CACert: CertCommonName: northbound:false RunDir:/var/run/ovn/ DbLocation:/etc/ovn/ovnnb_db.db exec:<nil>} OvnSouth:{PrivKey: Cert: CACert: CertCommonName: northbound:false RunDir:/var/run/ovn/ DbLocation:/etc/ovn/ovnsb_db.db exec:<nil>} Gateway:{Mode:local Interface: GatewayAcceleratedInterface: DPUHostGatewayRepresentorInterface: EgressGWInterface: NextHop: VLANID:0 NodeportEnable:true DisableSNATMultipleGWs:false V4JoinSubnet:100.64.0.0/16 V6JoinSubnet:fd98::/64 V4MasqueradeSubnet:169.254.169.0/29 V6MasqueradeSubnet:fd69::/125 MasqueradeIPs:{V4OVNMasqueradeIP:169.254.169.1 V6OVNMasqueradeIP:fd69::1 V4HostMasqueradeIP:169.254.169.2 V6HostMasqueradeIP:fd69::2 V4HostETPLocalMasqueradeIP:169.254.169.3 V6HostETPLocalMasqueradeIP:fd69::3 V4DummyNextHopMasqueradeIP:169.254.169.4 V6DummyNextHopMasqueradeIP:fd69::4 V4OVNServiceHairpinMasqueradeIP:169.254.169.5 V6OVNServiceHairpinMasqueradeIP:fd69::5} DisablePacketMTUCheck:false RouterSubnet: SingleNode:false DisableForwarding:false AllowNoUplink:false EphemeralPortRange:} ClusterMgrHA:{ElectionLeaseDuration:137 ElectionRenewDeadline:107 ElectionRetryPeriod:26} HybridOverlay:{Enabled:false RawClusterSubnets: ClusterSubnets:[] VXLANPort:4789} OvnKubeNode:{Mode:full MgmtPortNetdev: MgmtPortDPResourceName: DPUNodeLeaseRenewInterval:10 DPUNodeLeaseDuration:40 SimulateDPU:false RoutingTableIDStart:1000} ClusterManager:{V4TransitSubnet:100.88.0.0/16 V6TransitSubnet:fd97::/64} OvsPaths:{RunDir:/var/run/openvswitch/} NoOverlay:{OutboundSNAT: Routing:} ManagedBGP:{ASNumber:64512 Topology: FRRNamespace:}}
+I1222 14:39:56.188579   12617 default_network_controller.go:639] Cleaning External Gateway ECMP routes
+I1222 14:39:56.351897   12617 gateway_init.go:241] Initializing Gateway Functionality for Gateway PreStart
+I1222 14:39:56.352103   12617 helper_linux.go:96] Provided gateway interface "br-ex", found as index: 14
+I1222 14:39:56.352184   12617 helper_linux.go:121] Found default gateway interface br-ex 10.6.80.254
+I1222 14:39:56.352257   12617 gateway_init.go:273] Preparing Gateway
+I1222 14:39:56.352264   12617 gateway_shared_intf.go:1714] Creating new gateway
+I1222 14:39:56.352269   12617 gateway_localnet.go:31] Adding iptables/nftables rules for new local gateway
+I1222 14:39:56.454325   12617 gateway_shared_intf.go:1842] Gateway Creation Complete
+I1222 14:39:56.454337   12617 kube.go:267] Setting annotations map[k8s.ovn.org/gateway-mtu-support:<nil> k8s.ovn.org/l3-gateway-config:{"default":{"mode":"local","bridge-id":"br-ex","interface-id":"br-ex_m0.ngc686.lab.local","mac-address":"7c:c2:55:99:1f:76","ip-addresses":["10.6.80.116/24"],"ip-address":"10.6.80.116/24","next-hops":["10.6.80.254"],"next-hop":"10.6.80.254","node-port-enable":"true","vlan-id":"0"}} k8s.ovn.org/node-chassis-id:062657f1-117d-4243-8970-bc500a5eb915 k8s.ovn.org/node-encap-ips:["10.6.80.116"] k8s.ovn.org/node-primary-ifaddr:{"ipv4":"10.6.80.116/24"}] on node m0.ngc686.lab.local
+I1222 14:39:56.478825   12617 bridgeconfig.go:707] Gateway is ready
+I1222 14:39:56.478838   12617 gateway_shared_intf.go:1760] Creating Gateway Openflow Manager
+I1222 14:39:56.496913   12617 kube.go:267] Setting annotations map[k8s.ovn.org/host-cidrs:["10.6.80.116/24"] k8s.ovn.org/l3-gateway-config:{"default":{"mode":"local","bridge-id":"br-ex","interface-id":"br-ex_m0.ngc686.lab.local","mac-address":"7c:c2:55:99:1f:76","ip-addresses":["10.6.80.116/24"],"ip-address":"10.6.80.116/24","next-hops":["10.6.80.254"],"next-hop":"10.6.80.254","node-port-enable":"true","vlan-id":"0"}} k8s.ovn.org/node-chassis-id:062657f1-117d-4243-8970-bc500a5eb915 k8s.ovn.org/node-encap-ips:["10.6.80.116"] k8s.ovn.org/node-primary-ifaddr:{"ipv4":"10.6.80.116/24"}] on node m0.ngc686.lab.local
+I1222 14:39:56.505820   12617 gateway_shared_intf.go:2044] Setting OVN Masquerade route with source: 10.6.80.116
+I1222 14:39:56.514771   12617 gateway_shared_intf.go:1825] Creating Gateway Node Port Watcher
+I1222 14:39:56.772041   12617 gateway_shared_intf.go:2235] Ensuring IP Neighbor entry for: 169.254.0.1
+W1222 14:39:56.772124   12617 gateway_shared_intf.go:2241] Failed to remove IP neighbor entry for ip 169.254.0.1, on iface br-ex: failed to delete neighbour entry 169.254.0.1 : no such file or directory
+I1222 14:39:56.772160   12617 gateway_shared_intf.go:2235] Ensuring IP Neighbor entry for: 169.254.0.4
+W1222 14:39:56.772212   12617 gateway_shared_intf.go:2241] Failed to remove IP neighbor entry for ip 169.254.0.4, on iface br-ex: failed to delete neighbour entry 169.254.0.4 : no such file or directory
+I1222 14:39:56.772248   12617 gateway_init.go:336] Gateway and management port readiness took 309.160501ms
+I1222 14:39:56.773246   12617 gateway_init.go:346] Initializing Gateway Functionality for gateway Start
+I1222 14:39:56.773386   12617 default_node_network_controller.go:1449] MTU (1500) of network interface br-ex is big enough to deal with Geneve header overhead (sum 1458). 
+I1222 14:39:56.773393   12617 default_node_network_controller.go:949] Waiting for gateway and management port readiness...

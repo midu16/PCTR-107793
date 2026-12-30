@@ -1,0 +1,30 @@
+== service-scan window START 2026-12-30T08:23:21Z ==
+server=pctr-server-58ff88964-klkd7 (m0) senders: s_m0=pctr-sender-786bfd8476-5gm4g s_m1=pctr-sender-786bfd8476-c5cbh s_m2=pctr-sender-786bfd8476-sg2t2
+UDP_SNMP t0 pctr-server-58ff88964-klkd7: Udp: 25406523 0 182484021 25406522 182484021 0 0 0 0
+UDP_SNMP t0 pctr-sender-786bfd8476-5gm4g: Udp: 5 0 3249715 26283936 3249715 0 0 0 0
+UDP_SNMP t0 pctr-sender-786bfd8476-c5cbh: Udp: 5 0 3386837 27804038 3386837 0 0 0 0
+UDP_SNMP t0 pctr-sender-786bfd8476-sg2t2: Udp: 5 0 2947067 24460827 2947067 0 0 0 0
+== service-scan window END 2026-12-30T08:23:55Z ==
+UDP_SNMP t1 pctr-server-58ff88964-klkd7: Udp: 28133549 0 202348039 28133549 202348039 0 0 0 0
+UDP_SNMP t1 pctr-sender-786bfd8476-5gm4g: Udp: 5 0 3597174 29142652 3597174 0 0 0 0
+UDP_SNMP t1 pctr-sender-786bfd8476-c5cbh: Udp: 5 0 3737217 30726511 3737217 0 0 0 0
+UDP_SNMP t1 pctr-sender-786bfd8476-sg2t2: Udp: 5 0 3298060 27410964 3298060 0 0 0 0
+
+== kubectl top pod -n pctr-107793 ==
+NAME                           CPU(cores)   MEMORY(bytes)   
+pctr-node-tracer-rg6m7         1m           5Mi             
+pctr-node-tracer-rm7gt         1m           5Mi             
+pctr-node-tracer-wx4ww         1m           5Mi             
+pctr-sender-786bfd8476-5gm4g   752m         10Mi            
+pctr-sender-786bfd8476-c5cbh   695m         10Mi            
+pctr-sender-786bfd8476-cdqrv   660m         10Mi            
+pctr-sender-786bfd8476-n52bg   667m         10Mi            
+pctr-sender-786bfd8476-nd2nh   712m         10Mi            
+pctr-sender-786bfd8476-sg2t2   668m         10Mi            
+pctr-sender-786bfd8476-vfm8g   899m         10Mi            
+pctr-sender-786bfd8476-vltkt   958m         10Mi            
+pctr-server-58ff88964-klkd7    505m         15Mi            
+
+== server log tail ==
+[server] replied 28300000
+[server] replied 28400000
