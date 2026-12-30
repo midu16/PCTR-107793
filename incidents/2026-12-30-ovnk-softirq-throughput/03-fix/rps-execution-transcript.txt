@@ -1,0 +1,75 @@
+
+=== [09:29:44] phase 0: preconditions ===
+mode: approved (plan prints commands only; --approved executes the /sys writes)
+
+=== [09:29:44] phase 1: RED baseline via the replicator (pre-approved workload op) ===
+  A4 per-packet datapath work        : 4.70 lookups/pkt >= 3.0 ... PASS
+
+RESULT: RED — failure signature reproduced (all assertions hold). Exit 1.
+
+=== [09:31:22] phase 2: scope — resolve the two hot host-side veths (read-only) ===
+sender veth: c0322774e5c75c1 @ m2.ngc686.lab.local (hot CPU 32)
+server veth: 56c6ecece49b62e @ m0.ngc686.lab.local (hot CPU 32; -1 = full mask)
+sender-node mask: ffffffff,fffffffe,ffffffff (excludes cpu32 of 96)
+server-node mask: ffffffff,fffffffe,ffffffff (excludes cpu32 of 96)
+
+=== [09:31:33] phase 3: baseline rps_cpus capture (rollback truth) ===
+64 /home/midu/PCTR-107793/incidents/2026-12-30-ovnk-softirq-throughput/03-fix/out-rps/rps-baseline.env
+
+=== [09:31:39] phase 4: APPLY rps_cpus masks (THE APPROVAL-GATED /sys WRITE) ===
+APPLIED c0322774e5c75c1 ffffffff,fffffffe,ffffffff
+APPLIED 56c6ecece49b62e ffffffff,fffffffe,ffffffff
+
+=== [09:31:44] phase 5: VERIFY applied ===
+ffffffff,fffffffe,ffffffff
+softnet_dropped_total=0
+ffffffff,fffffffe,ffffffff
+
+=== [09:31:50] phase 6: GREEN measurement (same assertions as run.sh) ===
+
+=== [09:31:50] measuring 45s window -> /home/midu/PCTR-107793/incidents/2026-12-30-ovnk-softirq-throughput/03-fix/out-rps/apply (workload untouched) ===
+  sender pps ceiling           : 247440
+  sender pinned CPU cpu32 : %si=22.27  %sys=57.84  %idle=0.00  (busy=100.00%)
+  sender reported CPU          : 730m
+  receiver delivered / dropped : 120386/s vs 127045/s -> drop ratio 51.35%
+  sender-node OVS lookups      : 865576/s = 3.50 lookups/pkt
+  A1 saturation ... PASS | A2 invisible ... FAIL | A3 rcvbuf drops ... PASS | A4 lookups/pkt ... PASS
+RESULT: GREEN (signature absent)
+softnet_dropped_total_after=0
+
+=== [09:32:44] phase 7: ROLLBACK — restore saved baseline masks (approval-gated /sys write) ===
+
+=== [09:34:55] phase 8: VERIFY rolled back ===
+00000000,00000000,00000000
+00000000,00000000,00000000
+
+=== [09:35:00] phase 9: RED-AGAIN measurement (mechanism proof: RPS was the only variable) ===
+
+=== [09:35:00] measuring 45s window -> /home/midu/PCTR-107793/incidents/2026-12-30-ovnk-softirq-throughput/03-fix/out-rps/rollback (workload untouched) ===
+  sender pps ceiling           : 156440
+  sender pinned CPU cpu32 : %si=59.16  %sys=34.86  %idle=0.00  (busy=100.00%)
+  sender reported CPU          : 382m
+  receiver delivered / dropped : 96034/s vs 60529/s -> drop ratio 38.66%
+  sender-node OVS lookups      : 709882/s = 4.54 lookups/pkt
+  A1 saturation ... PASS | A2 invisible ... PASS | A3 rcvbuf drops ... PASS | A4 lookups/pkt ... PASS
+RESULT: RED (signature present)
+
+=== [09:35:51] phase 10: restore as-found fan-in load (pre-approved) and finish ===
+deployment.apps/pctr-server restarted
+Rolling senders...
+deployment.apps/pctr-sender restarted
+NAME                           READY   STATUS              RESTARTS   AGE    IP             NODE                  NOMINATED NODE   READINESS GATES
+pctr-node-tracer-rg6m7         1/1     Running             0          116m   10.6.80.116    m0.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-rm7gt         1/1     Running             0          116m   10.6.80.119    m2.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-wx4ww         1/1     Running             0          116m   10.6.80.118    m1.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-2dvhd   1/1     Running             0          9s     172.20.0.96    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-7x8jx   1/1     Running             0          9s     172.20.0.95    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-8g8nn   1/1     Running             0          9s     172.22.0.168   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-fl2lc   0/1     Completed           0          9s     172.22.0.167   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-pdpqz   1/1     Running             0          6m     172.20.0.94    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-sb52s   1/1     Terminating         0          9s     172.22.0.166   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-thmzb   1/1     Running             0          9s     172.21.0.125   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-548f799c7f-vl9mh   1/1     Running             0          9s     172.21.0.126   m1.ngc686.lab.local   <none>           <none>
+
+done. rps_cpus restored to baseline; workload back to fan-in (as found).
+artifacts: /home/midu/PCTR-107793/incidents/2026-12-30-ovnk-softirq-throughput/03-fix/out-rps/ (rps-baseline.env, apply/, rollback/, state.env)

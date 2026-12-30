@@ -1,8 +1,8 @@
 === GRO_CHECK_START ===
 === VETH_NAME ===
-81b73d8f215da7f
+c0322774e5c75c1
 === VETH_ETHTOOL_K ===
-Features for 81b73d8f215da7f:
+Features for c0322774e5c75c1:
 rx-checksumming: on
 tx-checksumming: on
 	tx-checksum-ipv4: off [fixed]
@@ -68,7 +68,7 @@ hsr-dup-offload: off [fixed]
 === VETH_GRO_FLUSH_TIMEOUT ===
 50000
 === VETH_CHANNELS ===
-Channel parameters for 81b73d8f215da7f:
+Channel parameters for c0322774e5c75c1:
 Pre-set maximums:
 RX:		96
 TX:		96

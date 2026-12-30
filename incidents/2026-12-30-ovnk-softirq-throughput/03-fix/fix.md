@@ -251,3 +251,44 @@ switches without service LBs; the value on this cluster is the removed
 ACL-driven hint/commit work and the egress-ct removal for node→pod traffic.
 Recommended sequence for the owning team: land upstream (PR draft:
 `upstream-pr.md`) and consume the backport, rather than carrying a fork.
+
+---
+
+## Application record — Fix B live validation (2026-12-30)
+
+- **Proposed**: `rps-validate.sh --approved` — write
+  `/sys/class/net/<veth>/queues/rx-*/rps_cpus` on nodes m0+m2, scoped to the
+  two hot host-side pod veths (`c0322774e5c75c1`@m2 sender,
+  `56c6ecece49b62e`@m0 server), mask `ffffffff,fffffffe,ffffffff`
+  (all 96 online CPUs except each pod's own hot CPU), exact-restore rollback
+  from the captured baseline (`out-rps/rps-baseline.env`, all 64 queues,
+  all-zero).
+- **Approved by**: the user, 2026-12-30, via the playbook approval
+  checkpoint (approval request quoted this exact command class).
+- **Executed**: 2026-12-30 09:29:44–09:36 UTC through the ngc686
+  environment wrapper; full transcript `03-fix/rps-execution-transcript.txt`,
+  artifacts `03-fix/out-rps/` (`rps-baseline.env`, `apply/`, `rollback/`,
+  `state.env`: `GREEN_RC=0`, `RED2_RC=1`).
+- **Observed** (same A1–A4 assertions as `02-replicator/run.sh`):
+
+  | metric | RED baseline (RPS off) | GREEN (RPS on) | RED again (rollback) |
+  | --- | --- | --- | --- |
+  | sender pps ceiling | 145–156k | **247,440 (+58 %)** | 156,440 |
+  | sender cpu32 %softirq | ~59 | **22.27** | 59.16 |
+  | sender cpu32 %sys | ~35 | 57.84 (userspace sendto loop) | 34.86 |
+  | sender reported CPU | 382–386m | **730m (36.5 % of limit — visible)** | 382m |
+  | receiver delivered/dropped | ~95k/60k (38.7 %) | 120k/127k (51.4 %) | 96k/61k (38.7 %) |
+  | lookups/pkt (sender node) | 4.54–4.70 | 3.50 | 4.54 |
+  | softnet drops | 0 | 0 | 0 |
+
+  GREEN flipped via A2: with softirq steered off the pod's own CPU, the
+  container's reported CPU rose to 36.5 % of limit — the invisibility
+  symptom disappears and the pps ceiling rises 58 %. A3/A4 stayed
+  assertion-RED exactly as predicted: RPS does not fix the upstream
+  ct+recirc defect (4.83→3.50 lookups/pkt, still ≥3) nor the receiver's
+  single-thread limit (drop ratio rose with the higher offered rate).
+- **Rolled back**: exact baseline restored (verified all-zero read-back);
+  the full signature returned after rollback — RPS was the only variable.
+- **Left as found**: fan-in load RUNNING (8/8 sender replicas ready),
+  nodes Ready, platform untouched except the two veth rps_cpus masks, now
+  restored to their all-zero baseline.
