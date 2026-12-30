@@ -1,0 +1,6 @@
+NAME                           READY   STATUS    RESTARTS   AGE     IP             NODE                  NOMINATED NODE   READINESS GATES
+pctr-node-tracer-rg6m7         1/1     Running   0          3m14s   10.6.80.116    m0.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-rm7gt         1/1     Running   0          3m14s   10.6.80.119    m2.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-wx4ww         1/1     Running   0          3m14s   10.6.80.118    m1.ngc686.lab.local   <none>           <none>
+pctr-sender-7fd597f48-x8xs8    1/1     Running   0          50s     172.20.0.70    m2.ngc686.lab.local   <none>           <none>
+pctr-server-654b64fd4b-rt2l7   1/1     Running   0          94s     172.22.0.127   m0.ngc686.lab.local   <none>           <none>
