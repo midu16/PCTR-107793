@@ -323,6 +323,24 @@ target drift was found (stock DaemonSet/config, RPS=0 is the default).
 Upstream TRACE to classify (`upstream-defect` vs `usage-violation` vs
 `environment`) and pin the design rationale at ovn-kubernetes @ 4.22.25.
 
+### Classification (amended 2026-12-30 by upstream-research, phase 2)
+
+**`upstream-defect`** (design-level performance defect, not a correctness
+bug), with two **environment**-classified amplifiers. The per-packet ct+recirc
+cost is intrinsic to the stock upstream fast path at the pinned refs
+(ovn-kubernetes `c5a1a1ba` + OVN `26.03.4-70.el9fdp`): OVN-K unconditionally
+provisions a stateful `allow-related` management-port ACL on every node
+switch (`addAllowACLFromNode`, commit `385ca6bab`, 2020) and OVN's pipeline
+then sends **all** IP packets through conntrack whenever any stateful ACL or
+any LB exists (OVN 20.09 decision, `ovn-northd.8.xml`) — and an OpenShift
+node switch always has both. No configuration removes it at this ref
+(`EnableStatelessNetPol` only affects actual NetworkPolicies; zero here).
+Amplifiers (environment): RPS/RFS-off softirq placement concentrates the cost
+on the workload's own CPU; cgroup-based container CPU accounting makes the
+saturation invisible to standard metrics. Full trace, refuting of the
+alternative classifications, and citations:
+`01-research.md` §Classification.
+
 ## Confidence and open questions
 
 **Confidence: high** for the mechanism (H1 enabled by H2). Every link of the

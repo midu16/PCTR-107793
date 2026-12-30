@@ -1,0 +1,41 @@
+_uuid               : 5fb4f0c4-9f0c-4abe-84de-e0646b2eb30e
+external_ids        : {logical-switch="4a779c6f-d3fe-4188-a36d-50571b7a3752", name=m0.ngc686.lab.local}
+load_balancers      : []
+nb_uuid             : 4a779c6f-d3fe-4188-a36d-50571b7a3752
+tunnel_key          : 3
+type                : logical-switch
+
+_uuid               : 3fd5e9d5-e066-426b-b550-4371c93670f3
+external_ids        : {interconn-ts=transit_switch, logical-switch="5a56ec8f-8f39-4516-ad82-823eab8e32a7", name=transit_switch}
+load_balancers      : []
+nb_uuid             : 5a56ec8f-8f39-4516-ad82-823eab8e32a7
+tunnel_key          : 16711683
+type                : logical-switch
+
+_uuid               : c5d0fac9-3fd6-4e72-a9e9-4f5eb129e918
+external_ids        : {logical-switch="1ae41056-c040-40cc-a106-212c9cbf7934", name=ext_m0.ngc686.lab.local}
+load_balancers      : []
+nb_uuid             : 1ae41056-c040-40cc-a106-212c9cbf7934
+tunnel_key          : 5
+type                : logical-switch
+
+_uuid               : 846713ed-208d-4583-9e0c-e509e1fe83b2
+external_ids        : {always_learn_from_arp_request="false", disable_garp_rarp="false", logical-router="cfd12a51-50b1-4322-895f-a7b429bb41df", mac_binding_age_threshold="300", name=GR_m0.ngc686.lab.local, snat-ct-zone="0"}
+load_balancers      : []
+nb_uuid             : cfd12a51-50b1-4322-895f-a7b429bb41df
+tunnel_key          : 4
+type                : logical-router
+
+_uuid               : e8d75aea-2e3b-4895-98b5-2d750afb92ba
+external_ids        : {logical-switch="ccba68f4-db47-4df8-8358-5b9fd25bc968", name=join}
+load_balancers      : []
+nb_uuid             : ccba68f4-db47-4df8-8358-5b9fd25bc968
+tunnel_key          : 2
+type                : logical-switch
+
+_uuid               : 96efaf17-de88-4449-aaab-a402e19f457a
+external_ids        : {always_learn_from_arp_request="false", disable_garp_rarp="false", logical-router="3b3a37bc-b415-4b0e-b53f-acd39610a7e8", name=ovn_cluster_router}
+load_balancers      : []
+nb_uuid             : 3b3a37bc-b415-4b0e-b53f-acd39610a7e8
+tunnel_key          : 1
+type                : logical-router

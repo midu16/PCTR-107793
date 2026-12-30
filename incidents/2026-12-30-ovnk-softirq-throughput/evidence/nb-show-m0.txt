@@ -1,0 +1,206 @@
+switch ccba68f4-db47-4df8-8358-5b9fd25bc968 (join)
+    port jtor-ovn_cluster_router
+        type: router
+        router-port: rtoj-ovn_cluster_router
+    port jtor-GR_m0.ngc686.lab.local
+        type: router
+        router-port: rtoj-GR_m0.ngc686.lab.local
+switch 1ae41056-c040-40cc-a106-212c9cbf7934 (ext_m0.ngc686.lab.local)
+    port etor-GR_m0.ngc686.lab.local
+        type: router
+        addresses: ["7c:c2:55:99:1f:76"]
+        router-port: rtoe-GR_m0.ngc686.lab.local
+    port br-ex_m0.ngc686.lab.local
+        type: localnet
+        addresses: ["unknown"]
+switch 4a779c6f-d3fe-4188-a36d-50571b7a3752 (m0.ngc686.lab.local)
+    port pctr-107793_pctr-sender-786bfd8476-dql7g
+        addresses: ["0a:58:ac:16:00:98 172.22.0.152"]
+    port openshift-sriov-network-operator_network-resources-injector-lcqdh
+        addresses: ["0a:58:ac:16:00:3f 172.22.0.63"]
+    port openshift-oauth-apiserver_apiserver-76b764d99c-zg5nv
+        addresses: ["0a:58:ac:16:00:07 172.22.0.7"]
+    port openshift-multus_network-metrics-daemon-9g4wj
+        addresses: ["0a:58:ac:16:00:77 172.22.0.119"]
+    port k8s-m0.ngc686.lab.local
+        addresses: ["0a:58:ac:16:00:02 172.22.0.2"]
+    port openshift-network-diagnostics_network-check-target-bvr2h
+        addresses: ["0a:58:ac:16:00:78 172.22.0.120"]
+    port pctr-107793_pctr-sender-786bfd8476-jm75j
+        addresses: ["0a:58:ac:16:00:96 172.22.0.150"]
+    port openshift-etcd_etcd-guard-m0.ngc686.lab.local
+        addresses: ["0a:58:ac:16:00:0d 172.22.0.13"]
+    port openshift-sriov-network-operator_operator-webhook-8qpsb
+        addresses: ["0a:58:ac:16:00:3e 172.22.0.62"]
+    port pctr-107793_pctr-server-58ff88964-klkd7
+        addresses: ["0a:58:ac:16:00:91 172.22.0.145"]
+    port openshift-workload-availability_self-node-remediation-ds-gp5rf
+        addresses: ["0a:58:ac:16:00:40 172.22.0.64"]
+    port openshift-kube-scheduler_openshift-kube-scheduler-guard-m0.ngc686.lab.local
+        addresses: ["0a:58:ac:16:00:0b 172.22.0.11"]
+    port openshift-controller-manager_controller-manager-6f76f5687-sjrrl
+        addresses: ["0a:58:ac:16:00:08 172.22.0.8"]
+    port openshift-authentication_oauth-openshift-7785ffd5b-w69rq
+        addresses: ["0a:58:ac:16:00:09 172.22.0.9"]
+    port openshift-ingress-canary_ingress-canary-52gxj
+        addresses: ["0a:58:ac:16:00:55 172.22.0.85"]
+    port openshift-kube-apiserver_kube-apiserver-guard-m0.ngc686.lab.local
+        addresses: ["0a:58:ac:16:00:0e 172.22.0.14"]
+    port openshift-insights_insights-runtime-extractor-mbp6b
+        addresses: ["0a:58:ac:16:00:53 172.22.0.83"]
+    port openshift-kube-controller-manager_kube-controller-manager-guard-m0.ngc686.lab.local
+        addresses: ["0a:58:ac:16:00:0c 172.22.0.12"]
+    port stor-m0.ngc686.lab.local
+        type: router
+        router-port: rtos-m0.ngc686.lab.local
+    port openshift-route-controller-manager_route-controller-manager-594b76b88-nqp4q
+        addresses: ["0a:58:ac:16:00:06 172.22.0.6"]
+    port openshift-dns_dns-default-hvz65
+        addresses: ["0a:58:ac:16:00:76 172.22.0.118"]
+    port openshift-apiserver_apiserver-7b79d7f669-8wc6q
+        addresses: ["0a:58:ac:16:00:0a 172.22.0.10"]
+    port pctr-107793_pctr-sender-786bfd8476-pjjxj
+        addresses: ["0a:58:ac:16:00:97 172.22.0.151"]
+switch 5a56ec8f-8f39-4516-ad82-823eab8e32a7 (transit_switch)
+    port tstor-m2.ngc686.lab.local
+        type: remote
+        addresses: ["0a:58:64:58:00:03 100.88.0.3/16"]
+    port tstor-m0.ngc686.lab.local
+        type: router
+        router-port: rtots-m0.ngc686.lab.local
+    port tstor-m1.ngc686.lab.local
+        type: remote
+        addresses: ["0a:58:64:58:00:02 100.88.0.2/16"]
+router 3b3a37bc-b415-4b0e-b53f-acd39610a7e8 (ovn_cluster_router)
+    port rtots-m0.ngc686.lab.local
+        mac: "0a:58:64:58:00:04"
+        ipv6-lla: "fe80::858:64ff:fe58:4"
+        networks: ["100.88.0.4/16"]
+    port rtos-m0.ngc686.lab.local
+        mac: "0a:58:ac:16:00:01"
+        ipv6-lla: "fe80::858:acff:fe16:1"
+        networks: ["172.22.0.1/23"]
+        gateway chassis: [062657f1-117d-4243-8970-bc500a5eb915]
+    port rtoj-ovn_cluster_router
+        mac: "0a:58:64:40:00:01"
+        ipv6-lla: "fe80::858:64ff:fe40:1"
+        networks: ["100.64.0.1/16"]
+router cfd12a51-50b1-4322-895f-a7b429bb41df (GR_m0.ngc686.lab.local)
+    port rtoj-GR_m0.ngc686.lab.local
+        mac: "0a:58:64:40:00:04"
+        ipv6-lla: "fe80::858:64ff:fe40:4"
+        networks: ["100.64.0.4/16"]
+    port rtoe-GR_m0.ngc686.lab.local
+        mac: "7c:c2:55:99:1f:76"
+        ipv6-lla: "fe80::7ec2:55ff:fe99:1f76"
+        networks: ["10.6.80.116/24"]
+    nat 0792467c-9ee5-4463-9833-b52719ea8244
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.11"
+        type: "snat"
+    nat 0c035953-fdd6-4f78-bbfc-588e15137506
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.13"
+        type: "snat"
+    nat 22ba0fe7-6230-44c2-81bd-225ce3d50ead
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.64"
+        type: "snat"
+    nat 33133ce8-2741-4494-8a8e-3eddb624900c
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.83"
+        type: "snat"
+    nat 3e62c382-4356-45af-82b5-4b38b514500d
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.63"
+        type: "snat"
+    nat 4294e9f6-619f-418a-9363-7f659e0c75fa
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.119"
+        type: "snat"
+    nat 437d49fa-dd57-498b-a7b0-5e5a7f558d23
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.6"
+        type: "snat"
+    nat 484ffef0-2369-485c-820c-0a92c646100e
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.12"
+        type: "snat"
+    nat 5243e7a8-1e03-4af4-8391-35d384252146
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.8"
+        type: "snat"
+    nat 66af89fb-4bf9-4ced-8916-4f494778653a
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.120"
+        type: "snat"
+    nat 68355d1f-fcb6-4e69-8ecd-fec7ff5ed503
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.145"
+        type: "snat"
+    nat 885bb243-65fc-4837-9bab-049dfc668810
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "100.64.0.4"
+        type: "snat"
+    nat 9e170592-d907-4193-832b-8bc551d9bf41
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.14"
+        type: "snat"
+    nat a21bd08e-6f39-4bf2-89bb-21d94148af73
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.118"
+        type: "snat"
+    nat a2bb40b5-fe46-40e4-889d-08f9c768e7ef
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.150"
+        type: "snat"
+    nat ae7677cb-7e80-4da8-b6a7-78bc39184d6f
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.7"
+        type: "snat"
+    nat b3f492a9-a6ee-4139-b0c3-fbcc0787e715
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.10"
+        type: "snat"
+    nat c12d1288-9227-4b09-8f6f-d3a01b161d92
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.62"
+        type: "snat"
+    nat c187dc58-933b-4b0b-9e3b-6ec42038e8c7
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.152"
+        type: "snat"
+    nat c3cfa136-826c-49e6-a417-940c4f90522f
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.151"
+        type: "snat"
+    nat cdbcfa10-1b0b-4598-b896-463b927c4305
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.85"
+        type: "snat"
+    nat f6db398b-c7b7-4162-a115-2232c2ca9771
+        external ip: "10.6.80.116"
+        external port(s): "32768-60999"
+        logical ip: "172.22.0.9"
+        type: "snat"
