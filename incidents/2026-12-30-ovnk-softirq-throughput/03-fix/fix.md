@@ -564,3 +564,31 @@ procedure. Branch unit tests on `main`: config + libovsdb ok, AllowFromNode
   pre-LB ct logic — the remaining upstream surface, alongside the IC
   zone-transit ct for cross-node traffic. Both need an ovn-org remedy
   (`enable-stateless-acl-with-lb` semantics or scoped ct_lb_mark).
+
+---
+
+## Application record — review-fix validation (2026-12-30, ~20:30–21:00 UTC)
+
+Addressed six review findings on branch OCPBUGS-162956 (midu16/ovn-kubernetes):
+user-facing feature docs + design notes (docs/features/stateless-mgmt-port-acl.md),
+ops unit test pinning the NetpolNodeReply sample mapping, transactional companion
+removal in both the node-switch (RemoveACLsFromLogicalSwitchesWithPredicateOps)
+and UDN (DeleteACLsFromPortGroupOps) paths (separate delete helpers removed),
+VIP-translation analysis documented on the companion (un-NAT happens in the
+pre-LB ct_lb_mark stage, independent of ACL verbs — no behavioral change),
+scope documentation for hairpin/netpol ACLs (they require conntrack by design),
+and deployment wiring (ovnkube.sh env→flag in both node-controller invocations,
+helm values/templates, kind.sh option).
+
+**Live re-validation (v2 → v4 gate-off)**: deployed the existing v2 image
+(gate-on; companions provisioned, sentinels healthy), then the updated code
+as v4 with the gate **default-off** (digest `sha256:f8580546…`, the true
+production shape). The new transactional gate-off path restored
+`allow-related` and removed **all** companions — node-switch allow-to-node
+and UDN AllowHostPrimaryUDNReply — with zero manual cleanup, leaving the
+per-switch ACL state byte-identical to stock on all 3 nodes; probes, DNS
+and nodes healthy throughout. Unit: AllowFromNode 14/14, UDN Isolation
+10/10 (incl. companion-GC rollback specs), new ops mapping test PASS — on
+both upstream `main` (fork) and `c5a1a1ba` (validation build). Cluster
+restored as-found (stock image, CNO running, override removed, fan-in
+8/8 senders, CV Available).
