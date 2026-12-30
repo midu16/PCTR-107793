@@ -1,0 +1,25 @@
+# Validation build — incidents/2026-12-30-ovnk-softirq-throughput
+# Base: the exact payload image the ovnkube-node DaemonSet runs
+# (openshift/release @ sha256:0c1d0672..., mirror of quay.io/openshift-release-dev/ocp-v4.0-art-dev).
+# Delta: ONLY /usr/bin/ovnkube is replaced — built from ovn-kubernetes
+# @ c5a1a1ba2d92defe6245caaa342cb021ba311fd3 + 03-fix/fix.patch + validation
+# delta that defaults the --enable-stateless-mgmt-port-acl feature gate ON.
+# ovn-kube-util, /root/ovnkube.sh and all OVN/OVS bits stay stock.
+FROM 10.6.80.115:5000/openshift/release@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+
+USER root
+
+COPY --chmod=0755 ovnkube /usr/bin/ovnkube
+
+LABEL io.openshift.build.incident="2026-12-30-ovnk-softirq-throughput" \
+      io.openshift.build.component="ovnkube (go-controller cmd/ovnkube)" \
+      io.openshift.build.base-digest="sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5" \
+      io.openshift.build.upstream-ref="c5a1a1ba2d92defe6245caaa342cb021ba311fd3 (origin/release-4.22)" \
+      io.openshift.build.delta="enable-stateless-mgmt-port-acl feature gate defaulted ON; fix.patch otherwise identical (upstream patch ships default-off)" \
+      io.openshift.build.binary="statically linked, CGO_ENABLED=0, linux/amd64, sha256 be8c41a3bf7840cc759763eea84e192ed49ba6d9567df09161505ec1b5c5004f" \
+      io.openshift.build.date="2026-12-30" \
+      org.opencontainers.image.title="ovnkube validation build (stateless mgmt-port ACL, default on)" \
+      org.opencontainers.image.description="Validation image for PCTR-107793 softirq/throughput incident: management-port ACL allow-stateless instead of allow-related."
+
+# Base image's USER is root; keep it (the ovnkube.sh entrypoint runs as root).
+USER root

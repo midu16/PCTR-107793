@@ -1,0 +1,29 @@
+# Local + registry verification — 2026-12-30T14:25:29Z
+
+## (a) in-container --help: flag default (local image 10.6.80.115:5000/openshift/ovnkube:4.22.25-stateless-mgmt-acl)
+$ podman run --rm --entrypoint /usr/bin/ovnkube <img> --help   # exit 0 — proves the STATIC binary runs in the base image's old-glibc userspace
+44:   --enable-stateless-mgmt-port-acl             Provision the per-node management-port ACL (allow-from-node) as stateless (allow-stateless) instead of stateful (allow-related). (default: true)
+
+## (b) stock files untouched (vs base-image-md5s.txt)
+validation image:
+c7619c2299d0a2a2d1c5925004eee83c  /usr/bin/ovnkube
+b480e71b2875d673c24fb53fe58f8281  /usr/bin/ovn-kube-util
+0c0918e0a7c4cfb475c7c274f0b86c79  /root/ovnkube.sh
+120575210 755 root
+base image:
+686a37f555458cf4c9e32dc44009caee  /usr/bin/ovnkube
+b480e71b2875d673c24fb53fe58f8281  /usr/bin/ovn-kube-util
+0c0918e0a7c4cfb475c7c274f0b86c79  /root/ovnkube.sh
+120931096 755
+
+RESULT: ovn-kube-util b480e71b2875d673c24fb53fe58f8281 IDENTICAL; ovnkube.sh 0c0918e0a7c4cfb475c7c274f0b86c79 IDENTICAL; ovnkube REPLACED (686a37f5... -> c7619c22..., 120575210 bytes, mode 0755, owner root) — the only delta.
+
+## (c) podman inspect parity
+new: root | [/bin/sh -c /root/ovnkube.sh] | amd64
+base: root | [/bin/sh -c /root/ovnkube.sh] | amd64
+
+## (d) registry copy, digest-pinned, MIRROR repo (10.6.80.115:5000/openshift/release@sha256:243de3c49ed1a63103668acde51acff1073c3c1c2279c3c0cffa97b7d0d611c8)
+$ podman pull --cert-dir /tmp/opencode/certs 10.6.80.115:5000/openshift/release@sha256:243de3c49...
+f9c153f08d0311514a30b11d8a97805abe59a3be47340b0537ba201312f6b6b9
+$ podman run --rm --entrypoint /usr/bin/ovnkube 10.6.80.115:5000/openshift/release@sha256:243de3c49... --help   # exit 0
+44:   --enable-stateless-mgmt-port-acl             Provision the per-node management-port ACL (allow-from-node) as stateless (allow-stateless) instead of stateful (allow-related). (default: true)
