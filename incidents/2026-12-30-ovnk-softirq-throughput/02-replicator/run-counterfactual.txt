@@ -1,0 +1,32 @@
+PCTR-107793 replicator (incident 2026-12-30-ovnk-softirq-throughput)
+mode: COUNTERFACTUAL (load OFF)   run: 2026-12-30T09:08:21Z
+previously-hot CPU: cpu32 on m2.ngc686.lab.local (red run 2026-12-30T09:06:43Z)
+red-run reference: %si=58.59, drop ratio=35.40%, 145525 pps, 4.83 lookups/pkt
+
+=== [09:08:21] scaling deploy/pctr-sender to 0 (pre-approved workload op — removes the trigger) ===
+
+=== [09:08:40] launching node capture on m2.ngc686.lab.local (same 45s window shape) ===
+
+=== [09:08:44] capturing server-side window (load off) ===
+
+=== [09:09:25] waiting for node capture to complete ===
+
+=== [09:09:30] parsing captured window ===
+
+=== [09:09:30] mechanism-necessity assertions (all must HOLD to prove the mechanism) ===
+  CF1 previously-hot CPU cpu32 collapsed: %si=0.00 < 5.0 (was 58.59 under load) ... PASS
+  CF2 drops stopped at the receiver            : offered=0 pkt (<= 1000), RcvbufErrors delta=0 (<= 0) ... PASS
+  CF3 sender-node OVS lookups at floor         : 6134/s < 100000 (was 703460/s under load) ... PASS
+  (context: hottest CPU node-wide is cpu0 at 4.20%si)
+
+=== [09:09:30] red vs load-off comparison ===
+  metric                       | red (load ON)                | load OFF
+  -----------------------------+------------------------------+--------------------------
+  sender pinned CPU %softirq   | 58.59 %                | 0.00 %
+  sender-node OVS lookups/s    | 703460                      | 6134
+  sender pps                   | 145525                      | (senders scaled to 0)
+  receiver delivered / dropped | 95149/s / 52145/s          | 0 pkt / 0 pkt
+  sender reported CPU          | 386m                  | (pod deleted)
+
+RESULT: mechanism PROVEN — removing the workload collapses the whole signature. Exit 0.
+EXIT_CODE=0
