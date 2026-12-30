@@ -1,0 +1,163 @@
+diff --git a/go-controller/pkg/config/config.go b/go-controller/pkg/config/config.go
+index 813dfd54b..ea7923957 100644
+--- a/go-controller/pkg/config/config.go
++++ b/go-controller/pkg/config/config.go
+@@ -536,13 +536,21 @@ type OVNKubernetesFeatureConfig struct {
+ 	EnableEVPN                      bool `gcfg:"enable-evpn"`
+ 	EnableMultiNetworkPolicy        bool `gcfg:"enable-multi-networkpolicy"`
+ 	EnableStatelessNetPol           bool `gcfg:"enable-stateless-netpol"`
+-	EnableMultiExternalGateway      bool `gcfg:"enable-multi-external-gateway"`
+-	EnablePersistentIPs             bool `gcfg:"enable-persistent-ips"`
+-	EnableDNSNameResolver           bool `gcfg:"enable-dns-name-resolver"`
+-	EnableServiceTemplateSupport    bool `gcfg:"enable-svc-template-support"`
+-	EnableObservability             bool `gcfg:"enable-observability"`
+-	EnableNetworkQoS                bool `gcfg:"enable-network-qos"`
+-	AllowICMPNetworkPolicy          bool `gcfg:"allow-icmp-network-policy"`
++	// Provision the per-node management-port ACL ("allow-from-node") with
++	// action "allow-stateless" instead of "allow-related". A stateful
++	// management-port ACL makes the whole node switch stateful, so OVN
++	// northd sends every IP packet through conntrack even when no network
++	// policies exist; the stateless verb removes that per-packet cost, at
++	// the price of losing implicit conntrack permitting of pod->node
++	// replies under default-deny egress policies.
++	EnableStatelessMgmtPortACL   bool `gcfg:"enable-stateless-mgmt-port-acl"`
++	EnableMultiExternalGateway   bool `gcfg:"enable-multi-external-gateway"`
++	EnablePersistentIPs          bool `gcfg:"enable-persistent-ips"`
++	EnableDNSNameResolver        bool `gcfg:"enable-dns-name-resolver"`
++	EnableServiceTemplateSupport bool `gcfg:"enable-svc-template-support"`
++	EnableObservability          bool `gcfg:"enable-observability"`
++	EnableNetworkQoS             bool `gcfg:"enable-network-qos"`
++	AllowICMPNetworkPolicy       bool `gcfg:"allow-icmp-network-policy"`
+ 	// This feature requires a kernel fix https://github.com/torvalds/linux/commit/7f3287db654395f9c5ddd246325ff7889f550286
+ 	// to work on a kind cluster. Flag allows to disable it for current CI, will be turned on when github runners have this fix.
+ 	AdvertisedUDNIsolationMode string `gcfg:"advertised-udn-isolation-mode"`
+@@ -1330,6 +1338,12 @@ var OVNK8sFeatureFlags = []cli.Flag{
+ 		Destination: &cliConfig.OVNKubernetesFeature.EnableStatelessNetPol,
+ 		Value:       OVNKubernetesFeature.EnableStatelessNetPol,
+ 	},
++	&cli.BoolFlag{
++		Name:        "enable-stateless-mgmt-port-acl",
++		Usage:       "Provision the per-node management-port ACL (allow-from-node) as stateless (allow-stateless) instead of stateful (allow-related).",
++		Destination: &cliConfig.OVNKubernetesFeature.EnableStatelessMgmtPortACL,
++		Value:       OVNKubernetesFeature.EnableStatelessMgmtPortACL,
++	},
+ 	&cli.BoolFlag{
+ 		Name:        "allow-icmp-network-policy",
+ 		Usage:       "Allow ICMP/ICMPv6 traffic to bypass NetworkPolicy default-deny rules.",
+diff --git a/go-controller/pkg/ovn/base_network_controller_policy.go b/go-controller/pkg/ovn/base_network_controller_policy.go
+index 76e973401..85ac1f699 100644
+--- a/go-controller/pkg/ovn/base_network_controller_policy.go
++++ b/go-controller/pkg/ovn/base_network_controller_policy.go
+@@ -337,8 +337,18 @@ func (bnc *BaseNetworkController) addAllowACLFromNode(switchName string, mgmtPor
+ 	}
+ 	match := fmt.Sprintf("%s.src==%s", ipFamily, mgmtPortIP.String())
+ 	dbIDs := getAllowFromNodeACLDbIDs(switchName, mgmtPortIP.String(), bnc.controllerName)
++	// Follow the verb-selection pattern of the netpol gress ACLs
++	// (gress_policy.go): stateful allow-related by default, stateless when
++	// the feature gate is enabled. A stateful management-port ACL makes the
++	// whole node switch stateful, so OVN northd routes every IP packet
++	// through conntrack (per-port zones + recirculation) even when no
++	// network policies exist.
++	action := nbdb.ACLActionAllowRelated
++	if config.OVNKubernetesFeature.EnableStatelessMgmtPortACL {
++		action = nbdb.ACLActionAllowStateless
++	}
+ 	nodeACL := libovsdbutil.BuildACLWithDefaultTier(dbIDs, types.DefaultAllowPriority, match,
+-		nbdb.ACLActionAllowRelated, nil, libovsdbutil.LportIngress)
++		action, nil, libovsdbutil.LportIngress)
+ 
+ 	ops, err := libovsdbops.CreateOrUpdateACLsOps(bnc.nbClient, nil, bnc.GetSamplingConfig(), nodeACL)
+ 	if err != nil {
+diff --git a/go-controller/pkg/ovn/policy_test.go b/go-controller/pkg/ovn/policy_test.go
+index ef8e84f91..2f3499436 100644
+--- a/go-controller/pkg/ovn/policy_test.go
++++ b/go-controller/pkg/ovn/policy_test.go
+@@ -2330,6 +2330,10 @@ func asMatch(hashedAddressSets []string) string {
+ }
+ 
+ func getAllowFromNodeExpectedACL(nodeName, mgmtIP string, logicalSwitch *nbdb.LogicalSwitch, controllerName string) *nbdb.ACL {
++	return getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName, nbdb.ACLActionAllowRelated)
++}
++
++func getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP string, logicalSwitch *nbdb.LogicalSwitch, controllerName string, action nbdb.ACLAction) *nbdb.ACL {
+ 	var ipFamily = "ip4"
+ 	if utilnet.IsIPv6(ovntest.MustParseIP(mgmtIP)) {
+ 		ipFamily = "ip6"
+@@ -2342,7 +2346,7 @@ func getAllowFromNodeExpectedACL(nodeName, mgmtIP string, logicalSwitch *nbdb.Lo
+ 		nbdb.ACLDirectionToLport,
+ 		types.DefaultAllowPriority,
+ 		match,
+-		nbdb.ACLActionAllowRelated,
++		action,
+ 		types.OvnACLLoggingMeter,
+ 		"",
+ 		false,
+@@ -2486,6 +2490,68 @@ var _ = ginkgo.Describe("OVN AllowFromNode ACL low-level operations", func() {
+ 			}
+ 			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
+ 		})
++
++		ginkgo.It(fmt.Sprintf("creating a stateless ACL when the stateless management-port ACL feature gate is enabled, %s mode", ipMode), func() {
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++			ginkgo.DeferCleanup(func() {
++				config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++			})
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
++
++		ginkgo.It(fmt.Sprintf("updating an existing stateful ACL to stateless when the feature gate is enabled, %s mode", ipMode), func() {
++			// upgrade path: a switch created before the gate was enabled carries
++			// an allow-related ACL; re-running addAllowACLFromNode must flip the
++			// action in place (action is a mutable ACL field).
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++					getAllowFromNodeExpectedACL(nodeName, mgmtIP, nil, controllerName),
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++			ginkgo.DeferCleanup(func() {
++				config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++			})
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
+ 	}
+ })
+ 

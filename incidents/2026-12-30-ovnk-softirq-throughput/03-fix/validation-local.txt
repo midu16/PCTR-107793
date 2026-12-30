@@ -1,0 +1,34 @@
+# fix-engineer local validation — 2026-12-30T09:26:24Z
+# substrate: .upstream/ovn-kubernetes @ c5a1a1ba2d92defe6245caaa342cb021ba311fd3 (origin/release-4.22)
+# go: go version go1.26.5 linux/amd64
+
+## state: tree at pinned ref, patch NOT applied
+(pristine)
+
+## git apply --check fix.patch
+PASS exit=0
+
+## git apply fix.patch + gofmt cleanliness
+APPLY PASS
+gofmt clean (no files listed above)
+
+## go build ./... (full tree, patched)
+BUILD PASS exit=0
+
+## unit tests: AllowFromNode focus (ginkgo) — 6 pre-existing + 4 new specs expected
+[38;5;10m[1mRan 10 of 523 Specs in 1.123 seconds[0m
+ok  	github.com/ovn-kubernetes/ovn-kubernetes/go-controller/pkg/ovn	1.160s
+
+## config package tests (flag/config wiring)
+ok  	github.com/ovn-kubernetes/ovn-kubernetes/go-controller/pkg/config	0.282s
+
+## rollback dry-run: git apply -R --check + reverse + pristine check + rebuild
+REVERSE-CHECK PASS
+REVERSE-APPLY PASS
+TREE PRISTINE (defect state restored at source level)
+REVERTED-BUILD PASS exit=0
+
+## re-apply, then final revert: clone left PRISTINE at the pinned ref
+RE-APPLY PASS (fix present, tests green above)
+FINAL REVERT PASS
+FINAL STATE: pristine @ c5a1a1ba — fix preserved in 03-fix/fix.patch

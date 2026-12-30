@@ -1,0 +1,253 @@
+# Fix: OVN-K single-CPU softirq saturation at low container-reported CPU
+
+Incident: `incidents/2026-12-30-ovnk-softirq-throughput/` (classification:
+`upstream-defect` primary + two `environment` amplifiers, per `01-research.md`
+§Classification). Two fixes ship here, one per classification:
+
+- **Fix A (upstream-defect, primary)** — `fix.patch` against
+  `ovn-kubernetes@c5a1a1ba`: a feature-gated stateless path for the per-node
+  management-port ACL.
+- **Fix B (environment amplifier 1)** — `rps-validate.sh`: reversible RPS
+  enablement on the two hot pod veths, prepared as an approval-gated live
+  red→green→rollback cycle.
+
+Amplifier 2 (cgroup container-CPU accounting hides softirq) is not fixable in
+component code; it is addressed by the detectability item (§Detectability) and
+the report's action table.
+
+## Change
+
+**Fix A** adds one feature gate, `--enable-stateless-mgmt-port-acl`
+(`EnableStatelessMgmtPortACL`, gcfg `enable-stateless-mgmt-port-acl`, default
+**false** = zero behavior change). When enabled, `addAllowACLFromNode`
+provisions the per-node management-port ACL (`allow-from-node`, the only ACL on
+every node switch when no network policies exist) with OVN action
+`allow-stateless` instead of `allow-related`. Three files:
+
+- `go-controller/pkg/config/config.go` — feature field in `OVNKubernetesFeatureConfig`
+  + CLI flag, following the `EnableStatelessNetPol` pattern (config.go:538, 1327-1332).
+- `go-controller/pkg/ovn/base_network_controller_policy.go` — verb selection in
+  `addAllowACLFromNode`, following the netpol gress-ACL pattern
+  (gress_policy.go:231-234: `action := ACLActionAllowRelated; if stateless { ACLActionAllowStateless }`).
+- `go-controller/pkg/ovn/policy_test.go` — expected-ACL helper parameterized by
+  action + 4 new ginkgo specs (create-stateless and update-stateful→stateless,
+  ipv4 + ipv6) — the update spec exercises the upgrade path (action is a
+  mutable ACL field, `libovsdb/ops/acl.go:27`).
+
+**Fix B** enables RPS (software receive-packet steering) on the host-side veth
+of the sender pod (sender node) and of the server pod (receiver node), with
+`rps_cpus` masks covering all online CPUs **except** each pod's hot CPU
+(sender: the replicator-pinned CPU; server: its live `/proc/1/stat` CPU). RFS
+(`rps_flow_cnt`) stays 0. Delivered as `03-fix/rps-validate.sh`: plan mode
+(default) prints every command; `--approved` executes the full
+red → apply → verify → measure → rollback → verify → measure cycle and
+restores the as-found fan-in load.
+
+## Rationale (anchored to the trace)
+
+**Fix A.** `01-research.md` §A items 1-3 and §E rows 1-3 establish the causal
+chain: the management-port ACL is created unconditionally with
+`allow-related` on every node switch (`base_network_controller_policy.go:333`,
+introducing commit `385ca6bab`, 2020); OVN northd computes
+`ls_stateful_rec->has_stateful_acl` from **only** `allow-related` actions
+(`.upstream/ovn/northd/en-ls-stateful.c:471-473`), and a stateful switch emits
+the per-packet hints `ls_in/out_pre_acl` p100 `ip → reg0[0]=1` plus the
+commit-hint chain (`northd.c:6806-6818`) — every IP packet, in both
+directions, with zero network policies. Upstream's own remedy for exactly this
+cost is the `allow-stateless` verb (ovs-dev series, Apr 2021, motivated by "we
+still commit 'allow' traffic to conntrack. This unnecessarily hits
+performance"); OVN-K already binds that verb behind a gate for NetworkPolicies
+(`EnableStatelessNetPol` → `gress_policy.go:233`), and OVN-K's own target
+carries `AllowICMPNetworkPolicy`-style feature gates through CNO's rendered
+`ovnkube.conf`. This fix applies the identical, in-repo designed pattern to
+the one ACL OVN-K itself forces onto every node switch.
+
+**Honest scope of Fix A on this target (must be read with the classification):**
+an OpenShift node switch also carries the cluster's service load balancers
+(16 LB UUIDs, `evidence/nb-switch-config-m0.txt`), and the LB hint
+`ls_in/out_pre_lb` p100 `ip → reg0[2]=1` → `pre_stateful` p110 `ct_lb_mark` is
+emitted whenever `has_lb_vip` — unconditionally, independent of any ACL
+(`northd.c:6718-6726`) — a deliberate OVN 20.09 correctness decision
+(`ovn-northd.8.xml:620-652`). So Fix A removes the **ACL-driven** per-packet
+hints (and the second, out-port-zone ct for node→pod traffic) but the
+**LB-driven** per-packet ct on pod-to-pod paths remains until OVN (northd)
+changes; that piece belongs to ovn-org/ovn and is carried in
+`upstream-pr.md` as the explicit upstream relationship. This is why the
+coordination bundle's "lookups/pkt → ≤2" green criterion **cannot** be met by
+Fix A alone on an OCP-shaped cluster, and why Fix B is the fix that can be
+validated live: it attacks the single-CPU *concentration* (A1/A3) that turns
+the per-packet cost into a single-threaded workload's outage, without
+pretending to remove the per-packet cost itself (A4 stays red by design).
+
+**Fix B.** With `rps_cpus=0` on all 6,602 queues (kernel/RHCOS default,
+`00-incident.md` §Scans), per-packet softirq runs on the CPU that raised the
+packet: veth xmit → `netif_rx` on the `sendto()` CPU — proven directly by the
+placement probe (cpu32 processes ~148k pkt/s ≈ its own send rate;
+`evidence-single/cpu-placement-probe.txt:13-18`). RPS at `netif_rx` time is
+the kernel's own mechanism for exactly this (kernel scaling docs; Red Hat's
+IBM Z guidance enables it via MachineConfig, i.e. treats it as a cluster-admin
+lever — `01-research.md` §C). Steering the hot veths' rx queues off the pods'
+own CPUs frees the sender thread (its pps ceiling is CPU-bound) and the
+receiver's recv loop (its drain rate is CPU-bound) — the two assertions that
+constitute the user-visible failure.
+
+## Alternatives considered
+
+- **NB option `enable-stateless-acl-with-lb=true` on the node switch** —
+  analyzed against the pinned OVN clone: it does **not** remove the all-IP
+  hint (`northd.c:6718-6726` is unconditional on the option); it *re-adds* an
+  egress ct pass for stateless-flagged traffic (`northd.c:8759-8779`) and
+  changes `ct.inv` drop semantics on that switch (`northd.c:8011`). Rejected
+  as the primary vehicle; documented in `upstream-pr.md` as related upstream
+  work.
+- **`EnableStatelessNetPol` + `k8s.ovn.org/acl-stateless` annotations** — only
+  affects real NetworkPolicies; zero exist in the failing namespace
+  (`evidence/netpol-and-ns.txt`). Does not touch the mgmt ACL.
+- **Scoping LBs / LB hints out of node switches** — OVN northd behavior (OVN
+  20.09 un-DNAT correctness decision); out of ovn-kubernetes's repo. Recorded
+  as the ovn-org follow-up in `upstream-pr.md`.
+- **`EnableUDPAggregation`** — already `true` and correctly configured on the
+  target; not engaging for kernel-floor reasons not resolvable read-only
+  (`02-replicator/README.md` §`EnableUDPAggregation`/GRO verification). Not a
+  fix lever here.
+- **RPS on br-int / genev_sys_6081 / the uplink** — br-int and the geneve
+  tunnel netdev are not in the per-packet receive path of the OVS *kernel*
+  datapath (steering them is inert); the uplink is already RSS-spread and
+  writing masks there has platform-wide blast radius. Scoped out, with the
+  reason recorded.
+- **Scale receiver threads / rate-limit the sender** — workarounds already
+  recorded in `00-incident.md` §Mitigation; they do not fix attribution and
+  are not fixes.
+
+## Risk and blast radius
+
+**Fix A** (all gated behind default-off):
+
+- Semantic trade of `385ca6bab`: with the gate on, pod→node **replies** no
+  longer carry implicit allow-related permitting, so a pod under a
+  default-deny **egress** NetworkPolicy may drop its replies to node→pod
+  flows (health probes, node access) unless explicitly allowed. This is the
+  documented price of statelessness and the reason the verb is gated, not
+  flipped.
+- Node→pod flows no longer commit ct entries in zones where LBs do not force
+  it; ACL logging of *established* flows for this ACL loses its state
+  reference (the ACL logs allows, not drops — low impact; `getLogSeverity`
+  treats `allow-stateless` as an allow action, `libovsdb/util/acl.go:183`).
+- On switches with LBs, northd accepts `allow-stateless` at the pinned OVN
+  train (v26.03.x: the `lb_with_stateless_mode` option only *adds* flows; no
+  validation rejects the combination) — verified in the clone, cited in
+  `upstream-pr.md`.
+- Upgrade-safe: `action` is in `getACLMutableFields` (`libovsdb/ops/acl.go:27`),
+  so a controller restart + node resync flips existing `allow-related` rows
+  in place — proven by the new update unit spec.
+
+**Fix B** (only under explicit approval):
+
+- Scope: two veths' rx queues on two nodes; masks exclude the pods' hot CPUs,
+  so the workload's own CPUs are freed rather than shared.
+- Per-CPU backlog pressure: RPS enqueues to remote-CPU backlogs bounded by
+  `netdev_max_backlog`; overflow would appear as `softnet_stat` dropped — the
+  script captures that counter before/after the green window (phase 5/6).
+- IPI/latency overhead per packet (single-flow UDP: negligible ordering risk
+  at this layer; each packet is independent).
+- Blast radius contained by exact-save/exact-restore of every queue's prior
+  value (phase 3 → phase 7) and the plan-mode default.
+
+## Rollback
+
+**Fix A** — clone-side (validated, `03-fix/validation-local.txt`):
+`git apply -R fix.patch` → tree returns to the pinned defect state, build
+clean, then re-apply succeeds. Cluster-side (approval-gated): turn the gate
+off and restart the ovnkube controllers; the same mutable-field update flips
+the ACLs back to `allow-related`; conntrack state rebuilds on the first
+packet of each flow. No data path exists that depends on the gate being on.
+
+**Fix B** — `rps-validate.sh` phase 7 restores every queue's saved baseline
+value (`out-rps/rps-baseline.env`; expected all-zero), phase 8 verifies the
+readback, phase 9 re-measures to confirm the failure signature returns
+(mechanism proof that the mask was the only variable). The playbook's
+"re-apply" leg for Fix B is the phase-6→7→9 cycle itself: the end state is
+the as-found state (RPS off, fan-in load RUNNING).
+
+## Detectability
+
+Mandatory detectability pair for the report's action table:
+
+1. **Regression tests (code)** — the 4 new ginkgo specs in `fix.patch`
+   (`policy_test.go`, "creating a stateless ACL …" / "updating an existing
+   stateful ACL …", ipv4+ipv6): any change that re-hardcodes
+   `ACLActionAllowRelated` in `addAllowACLFromNode` fails them when the gate
+   is on.
+2. **Regression harness (datapath)** — the replicator's assertions
+   (`02-replicator/run.sh:223-230`, A1-A4): A4 (`lookups/pkt ≥ 3`, measured
+   4.83) is the detector for the upstream ct+recirc defect and for the
+   `EnableUDPAggregation` non-engagement gap (aggregation engaging collapses
+   lookups/pkt toward ~1/N — `02-replicator/README.md` §GRO, "Note for phase
+   4").
+3. **Detection proposal (alert, concrete)** — per-CPU softirq skew invisible
+   to pod metrics, calibrated to this incident's measured signature:
+   - Metric: `node_cpu_seconds_total{mode="softirq"}` per core (node_exporter;
+     equivalent: `node_softnet_stat` drops/squeeze as the companion signal).
+   - Alert: `avg_over_time(rate(node_cpu_seconds_total{mode="softirq"}[2m])[5m:])
+     > 0.40` on **any single core** (a 96-core node average will never fire —
+     measured 2.8% cluster-wide while one core was 100% busy) **and** the
+     pod(s) on that core report < 25% of their CPU limit
+     (`kube_pod_container_resource_limits` /
+     `container_cpu_usage` cross-query; the 0.40 / 25% / 5m thresholds mirror
+     run.sh's A1 `%si ≥ 40` and A2 `≤ 25% of limit`, measured 58.59 %si at
+     19.3% reported — `02-replicator/run-red.txt:35-36,41-42`).
+   - Companion: rate alert on UDP `RcvbufErrors`
+     (`container_netstat_udp_rcvbuferrors` where exposed; else node
+     `netstat` scrape) — the user-visible loss signal (measured 35-88% drop
+     ratio).
+   - Until metrics-server bills softirq (it structurally cannot — cgroup
+     accounting excludes it), this alert is the only standard-metrics signal
+     of the failure mode.
+
+## Application
+
+**NOTHING BELOW HAS BEEN EXECUTED. The platform is read-only for this phase.**
+Both applications require explicit user approval, through the environment
+wrapper (`environments/private/ngc686.md`:
+`env KUBECONFIG=/tmp/opencode/kubeconfig-ngc686 oc --kubeconfig /tmp/opencode/kubeconfig-ngc686 CMD`;
+node-level `oc debug node/<n> -q -- chroot /host /usr/bin/bash -c 'CMD'`).
+
+**Fix B — approval-requested execution plan (validatable live):**
+
+    cd incidents/2026-12-30-ovnk-softirq-throughput/03-fix
+    ./rps-validate.sh            # plan mode: prints every command (reviewable)
+
+then, upon approval of the `/sys/class/net/<veth>/queues/rx-*/rps_cpus`
+write class on nodes m0 + m2:
+
+    ./rps-validate.sh --approved
+
+The approval-gated writes it will issue (exact form; veth names resolved at
+run time from the live pods — plan output shows the placeholders resolved):
+
+    oc debug node/m2.ngc686.lab.local -q -- chroot /host /usr/bin/bash -c \
+      'for q in /sys/class/net/<sender-veth>/queues/rx-*; do echo ffffffff,fffffffe,ffffffff > $q/rps_cpus; done'
+    oc debug node/m0.ngc686.lab.local -q -- chroot /host /usr/bin/bash -c \
+      'for q in /sys/class/net/<server-veth>/queues/rx-*; do echo <server-mask> > $q/rps_cpus; done'
+
+(sender mask = all 96 CPUs except cpu32; server mask = all except the server
+pod's live CPU; rollback writes the saved per-queue baseline back — expected
+all-zero.) Monitoring window: the script's own 45 s paired windows under the
+single-flow load, plus a `softnet_stat` drop-counter check after the green
+window; expected effect: sender-CPU `%si` below 40 with pps ceiling up (A1
+flips), drop ratio below 30 (A3 likely flips), `lookups/pkt` unchanged
+(A4 stays red — Fix B does not touch the upstream defect). Total runtime
+~8-12 min including two `oc debug` boots per measurement.
+
+**Fix A — application path (NOT executable here; requires a platform rebuild
+the user has excluded):** build `ovnkube` from `ovn-kubernetes@c5a1a1ba` +
+`fix.patch` (`cd go-controller && go build ./...`, go ≥ 1.26.0 — validated),
+build a payload image, set
+`[OVNKubernetesFeature] enable-stateless-mgmt-port-acl = true` in the rendered
+`ovnkube.conf` (CNO) or pass `--enable-stateless-mgmt-port-acl`, roll the
+DaemonSet, and let the node resync flip the existing ACLs in place. Until the
+ovn-org piece (LB hints) lands, expect the A4 metric to improve only on
+switches without service LBs; the value on this cluster is the removed
+ACL-driven hint/commit work and the egress-ct removal for node→pod traffic.
+Recommended sequence for the owning team: land upstream (PR draft:
+`upstream-pr.md`) and consume the backport, rather than carrying a fork.
