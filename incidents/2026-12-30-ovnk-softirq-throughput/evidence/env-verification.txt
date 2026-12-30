@@ -1,0 +1,16 @@
+== wrapper verification: oc get nodes (2026-12-30) ==
+NAME                  STATUS   ROLES                         AGE   VERSION    INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                                                KERNEL-VERSION                 CONTAINER-RUNTIME
+m0.ngc686.lab.local   Ready    control-plane,master,worker   12d   v1.35.10   10.6.80.116   <none>        Red Hat Enterprise Linux CoreOS 9.8.20261123-0 (Plow)   5.14.0-687.69.1.el9_8.x86_64   cri-o://1.35.12-1.rhaos4.22.gitbc34968.el9
+m1.ngc686.lab.local   Ready    control-plane,master,worker   12d   v1.35.10   10.6.80.118   <none>        Red Hat Enterprise Linux CoreOS 9.8.20261123-0 (Plow)   5.14.0-687.69.1.el9_8.x86_64   cri-o://1.35.12-1.rhaos4.22.gitbc34968.el9
+m2.ngc686.lab.local   Ready    control-plane,master,worker   12d   v1.35.10   10.6.80.119   <none>        Red Hat Enterprise Linux CoreOS 9.8.20261123-0 (Plow)   5.14.0-687.69.1.el9_8.x86_64   cri-o://1.35.12-1.rhaos4.22.gitbc34968.el9
+== ovnkube-node image/version pin ==
+quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+ovn-controller -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+ovn-acl-logging -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+kube-rbac-proxy-node -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7de09089cbedefa1bdc705482b3657b07ad5a8fcf3806ddcf3414e71dce5cd9b
+kube-rbac-proxy-ovn-metrics -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7de09089cbedefa1bdc705482b3657b07ad5a8fcf3806ddcf3414e71dce5cd9b
+northd -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+nbdb -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+sbdb -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+ovnkube-controller -> quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+4.22.25

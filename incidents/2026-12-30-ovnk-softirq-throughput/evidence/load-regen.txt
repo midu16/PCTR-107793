@@ -1,0 +1,24 @@
+Wed Dec 30 08:17:45 AM UTC 2026
+configmap/pctr-config configured
+configmap/pctr-config configured
+configmap/pctr-config configured
+deployment.apps/pctr-sender scaled
+configmap/pctr-config unchanged
+Set FAULT (TTL=255). Rolling server first...
+deployment.apps/pctr-server restarted
+Rolling senders...
+deployment.apps/pctr-sender restarted
+NAME                           READY   STATUS    RESTARTS   AGE   IP             NODE                  NOMINATED NODE   READINESS GATES
+pctr-node-tracer-rg6m7         1/1     Running   0          38m   10.6.80.116    m0.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-rm7gt         1/1     Running   0          38m   10.6.80.119    m2.ngc686.lab.local   <none>           <none>
+pctr-node-tracer-wx4ww         1/1     Running   0          38m   10.6.80.118    m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-5gm4g   1/1     Running   0          40s   172.22.0.146   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-c5cbh   1/1     Running   0          40s   172.21.0.113   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-cdqrv   1/1     Running   0          39s   172.22.0.148   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-n52bg   1/1     Running   0          40s   172.21.0.114   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-nd2nh   1/1     Running   0          39s   172.21.0.115   m1.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-sg2t2   1/1     Running   0          39s   172.20.0.83    m2.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-vfm8g   1/1     Running   0          39s   172.22.0.147   m0.ngc686.lab.local   <none>           <none>
+pctr-sender-786bfd8476-vltkt   1/1     Running   0          40s   172.20.0.82    m2.ngc686.lab.local   <none>           <none>
+pctr-server-58ff88964-klkd7    1/1     Running   0          48s   172.22.0.145   m0.ngc686.lab.local   <none>           <none>
+Wed Dec 30 08:18:39 AM UTC 2026

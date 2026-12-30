@@ -30,16 +30,16 @@ data:
   # unpaced sendto loop). Python's sleep()-based rate limiter tops out
   # ~15-20k pps per thread, so SEND_THREADS is the real PPS knob; RATE_PPS=0
   # removes the limiter entirely.
-  RATE_PPS: "0"
+  RATE_PPS: "150000"
   SRC_PORT_BASE: "30000"
   SRC_PORT_COUNT: "21"
-  SEND_THREADS: "1"
+  SEND_THREADS: "6"
 
   # 1 = pin the workload to its current CPU. Per-packet OVS processing for
   # egress runs in softirq ON THE CPU THAT CALLED sendto(); without pinning
   # the scheduler migrates the thread and the softirq load wanders. Used by
   # './repro.sh single' so the single-CPU saturation signature is stable.
-  PIN: "1"
+  PIN: "0"
 
   # 0 = run until deleted.
   DURATION: "0"

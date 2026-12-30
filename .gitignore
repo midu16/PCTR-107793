@@ -1,2 +1,6 @@
 ROOT_CAUSE.md
 kubeconfig.yaml
+
+# troubleshooting-team swarm (per swarm conventions)
+.upstream/
+environments/private/
