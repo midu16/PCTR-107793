@@ -1,0 +1,38 @@
+
+########## m0  window 2026-12-30T16:00:34Z -> 2026-12-30T16:01:20Z (46s) ##########
+NET_RX softirq rate, top 5 CPUs (events/s):
+  cpu9   rx=     195,454/s   tx=           0/s
+  cpu33  rx=     180,828/s   tx=           0/s
+  cpu59  rx=       1,448/s   tx=           0/s
+  cpu12  rx=       1,413/s   tx=           0/s
+  cpu51  rx=         498/s   tx=           0/s
+  node total NET_RX = 388,702/s
+node-wide softirq: 0.98 CPU-cores (1.0% avg per CPU of 96); avg %si of 10 hottest = 9.4%
+%time per CPU (top 5 by %softirq):
+  cpu   %usr   %sys   %softirq   %idle
+  cpu8     4.9   41.2      50.1      0.0
+  cpu32   12.0   49.2      36.0      0.0
+  cpu0     3.5    1.1       4.4     90.8
+  cpu11    0.0    0.1       0.9     98.9
+  cpu1     4.9    2.6       0.7     91.6
+OVS kernel datapath (system@ovs-system):
+  flow lookups (masked_flow_lookup): 798,825/s  (36,745,938 in 46s)
+  masks hit/pkt: 2.45   (mask walks 56,409,466 in window)
+  upcalls (misses): 9.0/s  (0.001% of lookups)
+  microflow cache hit-rate: 44.6%
+  megaflows installed: 246
+nf_conntrack_count: 6,037 -> 5,528  (delta -509)
+PY_PROCS_1: PID PSR %CPU COMMAND | 125093  81  0.0 python3 | 906104  32 52.7 python3 | 913026   8 44.4 python3
+PY_PROCS_2: PID PSR %CPU COMMAND | 125093  81  0.0 python3 | 906104  32 53.9 python3 | 913026   8 45.2 python3
+
+########## pod side (green-samenode-code) ##########
+server Udp over 48s: InDatagrams 5,421,592 (112,950/s), RcvbufErrors 1,934,376 (40,300/s), OutDatagrams 5,421,592
+  offered to server socket ≈ 7,355,968 (153,249/s), dropped at rcvbuf = 26.3%
+sender-pctr-sender-78964dfd9d-b99hz-t0 OutDatagrams over 48s: 7,347,479 (153,072 pps)
+aggregate sender OutDatagrams: 7,347,479
+kubectl top pod:
+  pctr-node-tracer-rg6m7         1m           5Mi
+  pctr-node-tracer-rm7gt         1m           5Mi
+  pctr-node-tracer-wx4ww         1m           5Mi
+  pctr-sender-78964dfd9d-b99hz   461m         10Mi
+  pctr-server-676d889ddd-2fwzs   613m         5Mi

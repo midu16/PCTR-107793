@@ -417,3 +417,150 @@ verified per node); DS on the stock payload digest; CNO running; ClusterVersion
 override removed, Available=True; fan-in load running (8/8 senders); DNS
 healthy. Build artifacts for A1 in `03-fix/validation-image/` (image digest
 sha256:243de3c49…); A2 code patch and image v2: see below.
+
+---
+
+## Fix A2 — stateless management-port ACL with companion reply allow (2026-12-30, code + image v2)
+
+Supersedes Fix A1's *shape* (A1 alone is **invalid**: probe-reply regression, §Application record
+above). A2 keeps A1's gate and verb flip, and adds the missing reply-direction allow that the live
+validation identified. `fix.patch` is regenerated as the A2 patch (default-off, upstream-shaped);
+`validation-image/fix-a2.patch` is the full validation delta (A1+A2+default-on) kept alongside the
+A1 `validation-build.patch` for the record.
+
+### Change (code-level)
+
+When `--enable-stateless-mgmt-port-acl` (`EnableStatelessMgmtPortACL`) is enabled, the controller
+provisions the reply allow alongside the stateless flip, and removes it when the gate is off:
+
+1. **Node switch** (`base_network_controller_policy.go`): `addAllowACLFromNode` now provisions
+   BOTH the from-node ACL (`to-lport 1001 ip{4,6}.src==<mgmtIP> allow-stateless`, tier 2) AND a
+   companion **allow-to-node** ACL (`from-lport 1001 ip{4,6}.dst==<mgmtIP> allow-stateless`,
+   tier 2) in the same transaction (`CreateOrUpdateACLsOps` + `AddACLsToLogicalSwitchOps` with
+   both ACLs). The companion has its own dbIDs — new owner type `NetpolNodeReply` /
+   `ACLNetpolNodeReply` mirroring `getAllowFromNodeACLDbIDs` — so it is idempotently
+   created/updated (action/tier/match are mutable ACL fields) and explicitly deleted
+   (`deleteAllowToNodeACL`: predicate find + remove from the switch; strong-reference GC drops
+   the row) when the gate is off. Registered in `getACLSampleFeature` under
+   `NetworkPolicySample` so ACL sampling treats it like its sibling.
+2. **UDN isolation** (`udn_isolation.go`): the second from-node form OCP creates —
+   `outport == @SecondaryPods && (ip.src==<mgmtIP>)` on the tier-0 secondary-pods port group —
+   is flipped to `allow-stateless` under the same gate, WITH its own tier-0 egress companion
+   `inport == @SecondaryPods && (ip.dst==<mgmtIP>) allow-stateless` (new ACL name
+   `AllowHostPrimaryUDNReply`). **Why its own companion is required**: primary-UDN pod replies
+   previously rode northd's `ct.est && ct_mark.allow_established==1` bypass at priority 65532
+   (`.upstream/ovn/northd/northd.c:8099-8110`); stateless removes that, and the tier-0 egress
+   deny (`DenyPrimaryUDN`, pri 1000) drops the reply *before* the tier-2 switch companion could
+   allow it — tier 0 evaluates first. Without this, A2 would recreate the A1 regression for
+   primary-UDN pods. Deviation from the mission's "single companion" reading, recorded here:
+   one companion per (node, family) per *surface*; the switch-level companion alone is what the
+   live 2×2 matrix validated (this cluster has no primary UDN pods), the UDN companion is
+   unit-tested only (below) and is the same mechanism applied where a tier-0 deny wall requires it.
+3. **Config** (`config.go`): flag/struct docs updated to name the companion behavior.
+
+7 files, +481/−35 vs `c5a1a1ba`: `config.go`, `db_object_types.go`, `sample.go`,
+`base_network_controller_policy.go`, `udn_isolation.go`, `policy_test.go`,
+`udn_isolation_test.go`. (`git apply --check fix.patch` passes on pristine c5a1a1ba.)
+
+### Unit-level validation (validation tree, gate defaulted ON; `validation-image/v2/build-and-test.log`)
+
+- **Red** is the live-recorded A1 regression (§Application record: dns-default crash loop within
+  ~90 s of rollout; single-node reproduction 14:52–14:56 UTC; replies dropped untracked) — the
+  A2 specs' companion assertions are unsatisfiable by A1's shape by construction.
+- **Green**: ginkgo `AllowFromNode` **14/14 PASS** (A1's 10 + 4 new: ipv4+ipv6
+  "updating existing stale tier-0 ACLs in place…" and "removing the companion reply ACL and
+  reverting to stateful when the gate is disabled"; A1's stateless specs now also assert the
+  companion row and its switch attachment). ginkgo `UDN Isolation` **10/10 PASS** (8 + 2 new:
+  gate-on provisions stateless from-host + tier-0 egress companion; gate-off reverts and removes
+  the companion row — full-DB `HaveData` assertions, which also prove strong-reference GC of the
+  removed row). `pkg/config` ok (119 specs), `pkg/libovsdb/...` ok. `go vet`/`gofmt` clean.
+- **Rollback dry-run (unit)**: the two "gate disabled" specs are exactly that — gate off +
+  seeded gate-on state → from-node flipped back to `allow-related` in place, companion removed,
+  DB matches pre-gate state. **Rollback dry-run (live)**: already exercised 2026-12-30 — manual
+  surgery reverted on all nodes, 0 stateless ACLs, companions removed, DNS healthy.
+- **Upstream-variant check**: with the validation-only hunks (default-on initializer + test
+  pins) temporarily reverted, build + both ginkgo focuses re-run green; validation hunks
+  restored and `git diff` verified byte-identical to `fix-a2.patch`.
+
+### Detectability (A2 increment)
+
+The 6 new ginkgo specs are the regression tests: any change that ships the stateless flip
+without the companion (the A1 shape), or that leaks the companion when the gate is off, fails
+them. They run in the tree's standard `make test`.
+
+### Image v2 (build + push; NO cluster access)
+
+- Binary: static CGO_ENABLED=0 linux/amd64, go1.26.5, 120,584,960 bytes,
+  sha256 `7f63d21fd4d4d77afd660e0809341b3d2e6feed48928bd69b29a4b33d76dec80`.
+- Image: base `openshift/release@sha256:0c1d0672…` with ONLY `/usr/bin/ovnkube` replaced
+  (ovn-kube-util / ovnkube.sh md5-identical to base). Labels carry incident id + `variant=v2`.
+- Pushed to the air-gapped registry, both tags, **same manifest digest**:
+  `sha256:22a6a6adfd2831915b3650d72232f4195c31550aec66c71abc97dd1acc75d579`
+  - `10.6.80.115:5000/openshift/ovnkube:4.22.25-stateless-mgmt-acl-v2`
+  - `10.6.80.115:5000/openshift/release:4.22.25-stateless-mgmt-acl-v2` (mirror)
+- Verified: digest-pulled from BOTH repos, in-container `--help` shows the A2 flag default
+  true, binary md5 == local build, stock files untouched (`validation-image/v2/verification.txt`).
+- **Deployment reference** (swarm-lead follow-up): the DIRECT digest ref
+  `10.6.80.115:5000/openshift/ovnkube@sha256:22a6a6ad…` — quay-prefixed mirror refs are rejected
+  by the node signature policy (A1 canary). CNO-pause procedure as per §Application record.
+  Expected post-rollout state per node switch: BOTH the stateless from-node ACL AND its
+  `from-lport 1001 (ip.dst==<mgmtIP>) allow-stateless` companion — i.e. no A1-style regression.
+
+### Clone state
+
+`.upstream/ovn-kubernetes` left at c5a1a1ba (detached) with `fix-a2.patch` applied and
+uncommitted — `git diff` == `validation-image/fix-a2.patch` (verified round-trip). Nothing
+committed to the PCTR-107793 git; incident artifacts left untracked for the lead.
+
+---
+
+## Application record — OCPBUGS-162956 branch validation via image v2 (2026-12-30, 15:57–16:20 UTC)
+
+Executed by swarm-lead under the user's instruction. The branch
+(`midu16/ovn-kubernetes`, branch `OCPBUGS-162956`, commit `e2d0a7b53`,
+SSH-signed) carries fix-a2 (default-off) ported to upstream `main`; the
+cluster validation ran the semantically identical c5a1a1ba-based build
+(v2 image `sha256:22a6a6ad…`, gate default-on) through the proven DS-swap
+procedure. Branch unit tests on `main`: config + libovsdb ok, AllowFromNode
+14/14, UDN Isolation 10/10.
+
+### Validated (branch code, live cluster)
+
+1. **ACL provisioning**: all 3 node switches fully stateless — `allow-stateless`
+   from-node ACL + companion `allow-to-node` reply ACL, provisioned by the
+   code (nbdb verified per node; incl. the UDN `AllowHostPrimaryUDNReply`
+   tier-0 companion).
+2. **No regression**: kubelet probes healthy, CoreDNS stable (zero new
+   restarts) — the A1 crash-loop is fixed by the companion. DNS resolves
+   throughout.
+3. **Rollback**: stock image restores `allow-related`; code-provisioned
+   companions removed (stock controller does not GC them — cleaned via
+   nbctl by UUID/acl-del); final per-switch state byte-identical to the
+   phase-2 stock evidence; CNO resumed, override removed, ClusterVersion
+   Available, fan-in load restored.
+
+### Performance verdict (corrects the manual-surgery 2×2)
+
+- Stock and A2-code are **indistinguishable** on both same-node and
+  cross-node paths: ~150k pps single-thread ceiling, 4.7–5.2 lookups/pkt,
+  ~33–36 % rcvbuf drops (`03-fix/out-fixa/branch-validation/`).
+- **Root cause of the null effect**: OVN northd's pre-LB ct hint —
+  `ls_in_pre_lb priority=100 match=(ip) → reg0[2]=1` followed by
+  `ls_in_pre_stateful ct_lb_mark` — exists on every OCP node switch
+  (they all carry service LoadBalancers) and sends **all IP packets**
+  through `ct(zone=…,nat)+recirc` regardless of ACL statefulness. Present
+  in the stock SB dump (`evidence/sb-lflow-list-m0.txt:724`) and the live
+  v2 dump; the megaflow `ipv4(src=172.22.0.3,…),udp(…), packets:36.8M,
+  actions:ct(zone=38,nat),recirc(…)` shows it on the pod→pod hot path.
+- The earlier manual-surgery same-node numbers (265k pps, 0.44 lookups/pkt)
+  are **withdrawn as measurement artifacts**: the capture windows were
+  misaligned (collector does not wait for the node-session boot) and the
+  window overlapped pod churn from a failed harness run; per-pod snmp and
+  node-side counters disagree with the ct-bearing pipeline flows that
+  exist in all three states.
+- Consequence for the upstream story: the OVN-K ACL-verb fix is the
+  **correctness** fix (probe-reply regression + LB-free clusters benefit),
+  but on OCP the per-packet conntrack cost is governed by OVN northd's
+  pre-LB ct logic — the remaining upstream surface, alongside the IC
+  zone-transit ct for cross-node traffic. Both need an ovn-org remedy
+  (`enable-stateless-acl-with-lb` semantics or scoped ct_lb_mark).

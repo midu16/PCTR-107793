@@ -1,0 +1,48 @@
+# Verification record — validation image v2 (A2)
+# date: 2026-12-30T16:35-16:45Z
+
+## Image
+- Tags (identical manifest, both repos):
+  - `10.6.80.115:5000/openshift/ovnkube:4.22.25-stateless-mgmt-acl-v2`
+  - `10.6.80.115:5000/openshift/release:4.22.25-stateless-mgmt-acl-v2` (mirror)
+- **Manifest digest (both repos, skopeo-verified): `sha256:22a6a6adfd2831915b3650d72232f4195c31550aec66c71abc97dd1acc75d579`**
+- Local image ID: f16051f47617fd6b38a64159bc1e0606f3d9c89df8619816d708cdefa78796aa
+- Base: `10.6.80.115:5000/openshift/release@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5` (stock ovnkube-node payload, md5 686a37f555458cf4c9e32dc44009caee per ../base-image-md5s.txt)
+- Only delta vs base: `/usr/bin/ovnkube` (A2 build; sha256 7f63d21fd4d4d77afd660e0809341b3d2e6feed48928bd69b29a4b33d76dec80, md5 f7d33b7cb3caa10ebfd97ccf9eb956c2, 120584960 bytes, 0755, static linux/amd64, go1.26.5, ovn-kubernetes@c5a1a1ba + fix-a2.patch)
+
+## (a) in-container --help: flag present, A2 usage text, default true (local tag)
+$ podman run --rm --entrypoint /usr/bin/ovnkube <img> --help   # exit 0
+44:   --enable-stateless-mgmt-port-acl             Provision the per-node management-port ACLs stateless (allow-stateless instead of allow-related, plus a companion reply allow) so node switches stay stateless without conntrack. (default: true)
+
+## (b) stock files untouched (vs ../base-image-md5s.txt)
+validation image v2:
+f7d33b7cb3caa10ebfd97ccf9eb956c2  /usr/bin/ovnkube    (replaced — matches local build md5 exactly)
+b480e71b2875d673c24fb53fe58f8281  /usr/bin/ovn-kube-util   IDENTICAL to base
+0c0918e0a7c4cfb475c7c274f0b86c79  /root/ovnkube.sh         IDENTICAL to base
+
+## (c) registry copies pulled by DIGEST from BOTH repos, re-verified
+$ podman pull --cert-dir /tmp/opencode/certs 10.6.80.115:5000/openshift/ovnkube@sha256:22a6a6ad…  → f16051f47617
+$ podman pull --cert-dir /tmp/opencode/certs 10.6.80.115:5000/openshift/release@sha256:22a6a6ad…  → f16051f47617 (same image ID)
+$ podman run --rm --entrypoint /usr/bin/ovnkube 10.6.80.115:5000/openshift/ovnkube@sha256:22a6a6ad… --help
+44:   --enable-stateless-mgmt-port-acl … (default: true)      # exit 0
+$ podman run --rm --entrypoint /usr/bin/ovnkube 10.6.80.115:5000/openshift/release@sha256:22a6a6ad… --help
+44:   --enable-stateless-mgmt-port-acl … (default: true)      # exit 0
+$ podman run --rm --entrypoint /usr/bin/md5sum 10.6.80.115:5000/openshift/release@sha256:22a6a6ad… \
+    /usr/bin/ovnkube /usr/bin/ovn-kube-util /root/ovnkube.sh
+f7d33b7cb3caa10ebfd97ccf9eb956c2  /usr/bin/ovnkube
+b480e71b2875d673c24fb53fe58f8281  /usr/bin/ovn-kube-util
+0c0918e0a7c4cfb475c7c274f0b86c79  /root/ovnkube.sh
+
+## (d) skopeo inspect (registry): digest parity + v2 labels (io.openshift.build.variant="v2",
+##     io.openshift.build.delta names A2; full output in inspect.log)
+
+## DEPLOYMENT REFERENCE (for the lead's documented follow-up)
+Nodes' signature policy rejects `quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:…` mirror
+references (SignatureValidationFailed, A1 canary 14:31 UTC). Deployment must use the DIRECT registry
+digest reference:
+  10.6.80.115:5000/openshift/ovnkube@sha256:22a6a6adfd2831915b3650d72232f4195c31550aec66c71abc97dd1acc75d579
+(the identical manifest also lives at 10.6.80.115:5000/openshift/release@sha256:22a6a6ad…, but that
+repo name is NOT what the DaemonSet should reference; policy default insecureAcceptAnything applies
+only to the direct non-Red-Hat repo path). CNO must be paused for the edit window (ClusterVersion
+override unmanaged + scale CNO to 0), then fully rolled back — same procedure as the A1 deployment,
+recorded in ../fix.md §Application record. THIS BUILD HAD NO CLUSTER ACCESS.

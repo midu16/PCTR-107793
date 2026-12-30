@@ -1,0 +1,5 @@
+44:   --enable-stateless-mgmt-port-acl             Provision the per-node management-port ACLs stateless (allow-stateless instead of allow-related, plus a companion reply allow) so node switches stay stateless without conntrack. (default: true)
+help RC=0
+f7d33b7cb3caa10ebfd97ccf9eb956c2  /usr/bin/ovnkube
+b480e71b2875d673c24fb53fe58f8281  /usr/bin/ovn-kube-util
+0c0918e0a7c4cfb475c7c274f0b86c79  /root/ovnkube.sh

@@ -4,3 +4,4 @@ kubeconfig.yaml
 # troubleshooting-team swarm (per swarm conventions)
 .upstream/
 environments/private/
+incidents/**/ovnkube

@@ -1,0 +1,13 @@
+STEP 1/5: FROM 10.6.80.115:5000/openshift/release@sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5
+STEP 2/5: USER root
+--> Using cache 3340d01c119d584844c62aef99992a256ac3cb3563fa684a9737276dae252e99
+--> 3340d01c119d
+STEP 3/5: COPY --chmod=0755 ovnkube /usr/bin/ovnkube
+--> 33a45a1e35b2
+STEP 4/5: LABEL io.openshift.build.incident="2026-12-30-ovnk-softirq-throughput"       io.openshift.build.variant="v2"       io.openshift.build.component="ovnkube (go-controller cmd/ovnkube)"       io.openshift.build.base-digest="sha256:0c1d06726af37e50dc19e741207d8221f7c0700258813eeb40b09c84ecc0d8f5"       io.openshift.build.upstream-ref="c5a1a1ba2d92defe6245caaa342cb021ba311fd3 (origin/release-4.22)"       io.openshift.build.delta="enable-stateless-mgmt-port-acl gate defaulted ON (validation only); A2: stateless from-node ACL + companion allow-to-node reply ACL on node switches + stateless UDN isolation from-host ACL with tier-0 egress companion (upstream patch ships default-off)"       io.openshift.build.binary="statically linked, CGO_ENABLED=0, linux/amd64, sha256 7f63d21fd4d4d77afd660e0809341b3d2e6feed48928bd69b29a4b33d76dec80"       io.openshift.build.date="2026-12-30"       org.opencontainers.image.title="ovnkube validation build v2 (stateless mgmt-port ACL + companion reply allow, default on)"       org.opencontainers.image.description="Validation image v2 for PCTR-107793 softirq/throughput incident: A2 = A1 plus the companion reply allow that prevents the kubelet probe-reply regression."
+--> 0cda2234d516
+STEP 5/5: USER root
+COMMIT 10.6.80.115:5000/openshift/ovnkube:4.22.25-stateless-mgmt-acl-v2
+--> f16051f47617
+Successfully tagged 10.6.80.115:5000/openshift/ovnkube:4.22.25-stateless-mgmt-acl-v2
+f16051f47617fd6b38a64159bc1e0606f3d9c89df8619816d708cdefa78796aa

@@ -2,11 +2,11 @@ NAME                           CPU(cores)   MEMORY(bytes)
 pctr-node-tracer-rg6m7         1m           5Mi             
 pctr-node-tracer-rm7gt         1m           5Mi             
 pctr-node-tracer-wx4ww         1m           5Mi             
-pctr-server-568cdf67d4-kj56c   578m         7Mi             
+pctr-server-676d889ddd-2fwzs   552m         7Mi             
 ---
 NAME                           CPU(cores)   MEMORY(bytes)   
 pctr-node-tracer-rg6m7         1m           5Mi             
 pctr-node-tracer-rm7gt         1m           5Mi             
 pctr-node-tracer-wx4ww         1m           5Mi             
-pctr-sender-548f799c7f-pdpqz   381m         10Mi            
-pctr-server-568cdf67d4-kj56c   554m         8Mi             
+pctr-sender-78964dfd9d-tst6f   356m         10Mi            
+pctr-server-676d889ddd-2fwzs   542m         8Mi             

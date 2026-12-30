@@ -1,0 +1,696 @@
+diff --git a/go-controller/pkg/config/config.go b/go-controller/pkg/config/config.go
+index 813dfd54b..6b5b25f24 100644
+--- a/go-controller/pkg/config/config.go
++++ b/go-controller/pkg/config/config.go
+@@ -177,6 +177,11 @@ var (
+ 		EgressIPReachabiltyTotalTimeout: 1,
+ 		AdvertisedUDNIsolationMode:      AdvertisedUDNIsolationModeStrict,
+ 		UDNDeletionGracePeriod:          120 * time.Second,
++		// Validation-build deviation (incident 2026-12-30-ovnk-softirq-throughput):
++		// default the stateless management-port ACL gate ON; the upstream patch
++		// ships default-off. Avoids an ovnkube.conf key that the stock master
++		// (sharing the same ConfigMap) would reject under strict gcfg parsing.
++		EnableStatelessMgmtPortACL: true,
+ 	}
+ 
+ 	// OvnNorth holds northbound OVN database client and server authentication and location details
+@@ -536,13 +541,22 @@ type OVNKubernetesFeatureConfig struct {
+ 	EnableEVPN                      bool `gcfg:"enable-evpn"`
+ 	EnableMultiNetworkPolicy        bool `gcfg:"enable-multi-networkpolicy"`
+ 	EnableStatelessNetPol           bool `gcfg:"enable-stateless-netpol"`
+-	EnableMultiExternalGateway      bool `gcfg:"enable-multi-external-gateway"`
+-	EnablePersistentIPs             bool `gcfg:"enable-persistent-ips"`
+-	EnableDNSNameResolver           bool `gcfg:"enable-dns-name-resolver"`
+-	EnableServiceTemplateSupport    bool `gcfg:"enable-svc-template-support"`
+-	EnableObservability             bool `gcfg:"enable-observability"`
+-	EnableNetworkQoS                bool `gcfg:"enable-network-qos"`
+-	AllowICMPNetworkPolicy          bool `gcfg:"allow-icmp-network-policy"`
++	// Provision the per-node management-port ACLs stateless: the
++	// "allow-from-node" ACL (and the UDN isolation from-host ACL) with
++	// action "allow-stateless" instead of "allow-related", plus a companion
++	// reply-direction "allow-to-node" ACL so pod->node replies (kubelet
++	// probes, node access) stay permitted without conntrack. A stateful
++	// management-port ACL makes the whole node switch stateful, so OVN
++	// northd sends every IP packet through conntrack even when no network
++	// policies exist; the stateless verb removes that per-packet cost.
++	EnableStatelessMgmtPortACL   bool `gcfg:"enable-stateless-mgmt-port-acl"`
++	EnableMultiExternalGateway   bool `gcfg:"enable-multi-external-gateway"`
++	EnablePersistentIPs          bool `gcfg:"enable-persistent-ips"`
++	EnableDNSNameResolver        bool `gcfg:"enable-dns-name-resolver"`
++	EnableServiceTemplateSupport bool `gcfg:"enable-svc-template-support"`
++	EnableObservability          bool `gcfg:"enable-observability"`
++	EnableNetworkQoS             bool `gcfg:"enable-network-qos"`
++	AllowICMPNetworkPolicy       bool `gcfg:"allow-icmp-network-policy"`
+ 	// This feature requires a kernel fix https://github.com/torvalds/linux/commit/7f3287db654395f9c5ddd246325ff7889f550286
+ 	// to work on a kind cluster. Flag allows to disable it for current CI, will be turned on when github runners have this fix.
+ 	AdvertisedUDNIsolationMode string `gcfg:"advertised-udn-isolation-mode"`
+@@ -1330,6 +1344,12 @@ var OVNK8sFeatureFlags = []cli.Flag{
+ 		Destination: &cliConfig.OVNKubernetesFeature.EnableStatelessNetPol,
+ 		Value:       OVNKubernetesFeature.EnableStatelessNetPol,
+ 	},
++	&cli.BoolFlag{
++		Name:        "enable-stateless-mgmt-port-acl",
++		Usage:       "Provision the per-node management-port ACLs stateless (allow-stateless instead of allow-related, plus a companion reply allow) so node switches stay stateless without conntrack.",
++		Destination: &cliConfig.OVNKubernetesFeature.EnableStatelessMgmtPortACL,
++		Value:       OVNKubernetesFeature.EnableStatelessMgmtPortACL,
++	},
+ 	&cli.BoolFlag{
+ 		Name:        "allow-icmp-network-policy",
+ 		Usage:       "Allow ICMP/ICMPv6 traffic to bypass NetworkPolicy default-deny rules.",
+diff --git a/go-controller/pkg/libovsdb/ops/db_object_types.go b/go-controller/pkg/libovsdb/ops/db_object_types.go
+index b630868b5..dae2f7d6a 100644
+--- a/go-controller/pkg/libovsdb/ops/db_object_types.go
++++ b/go-controller/pkg/libovsdb/ops/db_object_types.go
+@@ -39,6 +39,7 @@ const (
+ 	MulticastNamespaceOwnerType ownerType = "MulticastNS"
+ 	MulticastClusterOwnerType   ownerType = "MulticastCluster"
+ 	NetpolNodeOwnerType         ownerType = "NetpolNode"
++	NetpolNodeReplyOwnerType    ownerType = "NetpolNodeReply"
+ 	NetpolNamespaceOwnerType    ownerType = "NetpolNamespace"
+ 	VirtualMachineOwnerType     ownerType = "VirtualMachine"
+ 	UDNEnabledServiceOwnerType  ownerType = "UDNEnabledService"
+@@ -252,6 +253,18 @@ var ACLNetpolNode = newObjectIDsType(acl, NetpolNodeOwnerType, []ExternalIDKey{
+ 	IpKey,
+ })
+ 
++// ACLNetpolNodeReply identifies the companion reply-direction ACL provisioned on
++// the node switch alongside ACLNetpolNode when the stateless management-port ACL
++// feature gate (EnableStatelessMgmtPortACL) is enabled: allow-stateless on the
++// from-node ACL no longer lets pod->node replies ride conntrack-permitted
++// traffic, so the reply direction must be allowed explicitly.
++var ACLNetpolNodeReply = newObjectIDsType(acl, NetpolNodeReplyOwnerType, []ExternalIDKey{
++	// node name
++	ObjectNameKey,
++	// exact ip for management port, every node may have more than 1 management ip
++	IpKey,
++})
++
+ // ACLNetworkPolicyPortIndex define a unique index for every network policy ACL.
+ // ingress/egress + NetworkPolicy[In/E]gressRule idx - defines given gressPolicy.
+ // ACLs are created for every gp.portPolicies:
+diff --git a/go-controller/pkg/libovsdb/ops/sample.go b/go-controller/pkg/libovsdb/ops/sample.go
+index b742807d8..207b7d7f3 100644
+--- a/go-controller/pkg/libovsdb/ops/sample.go
++++ b/go-controller/pkg/libovsdb/ops/sample.go
+@@ -214,7 +214,7 @@ func getACLSampleFeature(acl *nbdb.ACL) SampleFeature {
+ 		return AdminNetworkPolicySample
+ 	case MulticastNamespaceOwnerType, MulticastClusterOwnerType:
+ 		return MulticastSample
+-	case NetpolNodeOwnerType, NetworkPolicyOwnerType, NetpolNamespaceOwnerType:
++	case NetpolNodeOwnerType, NetpolNodeReplyOwnerType, NetworkPolicyOwnerType, NetpolNamespaceOwnerType:
+ 		return NetworkPolicySample
+ 	case EgressFirewallOwnerType:
+ 		return EgressFirewallSample
+diff --git a/go-controller/pkg/ovn/base_network_controller_policy.go b/go-controller/pkg/ovn/base_network_controller_policy.go
+index 76e973401..836d7bf01 100644
+--- a/go-controller/pkg/ovn/base_network_controller_policy.go
++++ b/go-controller/pkg/ovn/base_network_controller_policy.go
+@@ -327,6 +327,14 @@ func getAllowFromNodeACLDbIDs(nodeName, mgmtPortIP, controller string) *libovsdb
+ 		})
+ }
+ 
++func getAllowToNodeACLDbIDs(nodeName, mgmtPortIP, controller string) *libovsdbops.DbObjectIDs {
++	return libovsdbops.NewDbObjectIDs(libovsdbops.ACLNetpolNodeReply, controller,
++		map[libovsdbops.ExternalIDKey]string{
++			libovsdbops.ObjectNameKey: nodeName,
++			libovsdbops.IpKey:         mgmtPortIP,
++		})
++}
++
+ // There is no delete function for this ACL type, because the ACL is applied on a node switch.
+ // When the node is deleted, switch will be deleted by the node sync, and the dependent ACLs will be
+ // garbage-collected.
+@@ -337,17 +345,46 @@ func (bnc *BaseNetworkController) addAllowACLFromNode(switchName string, mgmtPor
+ 	}
+ 	match := fmt.Sprintf("%s.src==%s", ipFamily, mgmtPortIP.String())
+ 	dbIDs := getAllowFromNodeACLDbIDs(switchName, mgmtPortIP.String(), bnc.controllerName)
++	// Follow the verb-selection pattern of the netpol gress ACLs
++	// (gress_policy.go): stateful allow-related by default, stateless when
++	// the feature gate is enabled. A stateful management-port ACL makes the
++	// whole node switch stateful, so OVN northd routes every IP packet
++	// through conntrack (per-port zones + recirculation) even when no
++	// network policies exist.
++	action := nbdb.ACLActionAllowRelated
++	if config.OVNKubernetesFeature.EnableStatelessMgmtPortACL {
++		action = nbdb.ACLActionAllowStateless
++	}
+ 	nodeACL := libovsdbutil.BuildACLWithDefaultTier(dbIDs, types.DefaultAllowPriority, match,
+-		nbdb.ACLActionAllowRelated, nil, libovsdbutil.LportIngress)
++		action, nil, libovsdbutil.LportIngress)
++
++	acls := []*nbdb.ACL{nodeACL}
++	if config.OVNKubernetesFeature.EnableStatelessMgmtPortACL {
++		// allow-stateless permits the node->pod direction without creating
++		// a conntrack entry, so the pod->node reply no longer matches the
++		// conntrack-permitted traffic that allow-related relied on
++		// (kubelet health probes, node access). Provision a companion
++		// reply-direction ACL (from-lport, ip.dst == management port IP)
++		// so the replies are allowed explicitly, still without conntrack.
++		replyMatch := fmt.Sprintf("%s.dst==%s", ipFamily, mgmtPortIP.String())
++		replyDbIDs := getAllowToNodeACLDbIDs(switchName, mgmtPortIP.String(), bnc.controllerName)
++		replyACL := libovsdbutil.BuildACLWithDefaultTier(replyDbIDs, types.DefaultAllowPriority,
++			replyMatch, nbdb.ACLActionAllowStateless, nil, libovsdbutil.LportEgress)
++		acls = append(acls, replyACL)
++	} else if err := bnc.deleteAllowToNodeACL(switchName, mgmtPortIP); err != nil {
++		// the gate is off: remove any companion reply ACL provisioned while
++		// it was on (rollback path); idempotent no-op otherwise.
++		return err
++	}
+ 
+-	ops, err := libovsdbops.CreateOrUpdateACLsOps(bnc.nbClient, nil, bnc.GetSamplingConfig(), nodeACL)
++	ops, err := libovsdbops.CreateOrUpdateACLsOps(bnc.nbClient, nil, bnc.GetSamplingConfig(), acls...)
+ 	if err != nil {
+-		return fmt.Errorf("failed to create or update ACL %v: %v", nodeACL, err)
++		return fmt.Errorf("failed to create or update ACL %v: %v", acls, err)
+ 	}
+ 
+-	ops, err = libovsdbops.AddACLsToLogicalSwitchOps(bnc.nbClient, ops, switchName, nodeACL)
++	ops, err = libovsdbops.AddACLsToLogicalSwitchOps(bnc.nbClient, ops, switchName, acls...)
+ 	if err != nil {
+-		return fmt.Errorf("failed to add ACL %v to switch %s: %v", nodeACL, switchName, err)
++		return fmt.Errorf("failed to add ACLs %v to switch %s: %v", acls, switchName, err)
+ 	}
+ 
+ 	_, err = libovsdbops.TransactAndCheck(bnc.nbClient, ops)
+@@ -358,6 +395,29 @@ func (bnc *BaseNetworkController) addAllowACLFromNode(switchName string, mgmtPor
+ 	return nil
+ }
+ 
++// deleteAllowToNodeACL removes the companion reply-direction ACL provisioned on
++// the node switch while EnableStatelessMgmtPortACL was enabled. Removing the ACL
++// from the switch deletes the row, as it holds the only reference.
++func (bnc *BaseNetworkController) deleteAllowToNodeACL(switchName string, mgmtPortIP net.IP) error {
++	p := libovsdbops.GetPredicate[*nbdb.ACL](
++		getAllowToNodeACLDbIDs(switchName, mgmtPortIP.String(), bnc.controllerName), nil)
++	staleACLs, err := libovsdbops.FindACLsWithPredicate(bnc.nbClient, p)
++	if err != nil {
++		return fmt.Errorf("failed to find the companion reply ACL for node %s: %v", switchName, err)
++	}
++	if len(staleACLs) == 0 {
++		return nil
++	}
++	// the companion ACL is only ever attached to this node's switch
++	swPredicate := func(sw *nbdb.LogicalSwitch) bool {
++		return sw.Name == switchName
++	}
++	if err := libovsdbops.RemoveACLsFromLogicalSwitchesWithPredicate(bnc.nbClient, swPredicate, staleACLs...); err != nil {
++		return fmt.Errorf("failed to remove the companion reply ACL %v from switch %s: %v", staleACLs, switchName, err)
++	}
++	return nil
++}
++
+ func (bnc *BaseNetworkController) getDefaultDenyPolicyACLIDs(ns string, aclDir libovsdbutil.ACLDirection,
+ 	defaultACLType netpolDefaultDenyACLType) *libovsdbops.DbObjectIDs {
+ 	return libovsdbops.NewDbObjectIDs(libovsdbops.ACLNetpolNamespace, bnc.controllerName,
+diff --git a/go-controller/pkg/ovn/policy_test.go b/go-controller/pkg/ovn/policy_test.go
+index ef8e84f91..70d3cee47 100644
+--- a/go-controller/pkg/ovn/policy_test.go
++++ b/go-controller/pkg/ovn/policy_test.go
+@@ -2330,6 +2330,40 @@ func asMatch(hashedAddressSets []string) string {
+ }
+ 
+ func getAllowFromNodeExpectedACL(nodeName, mgmtIP string, logicalSwitch *nbdb.LogicalSwitch, controllerName string) *nbdb.ACL {
++	return getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName, nbdb.ACLActionAllowRelated)
++}
++
++// getAllowToNodeExpectedACL builds the companion reply-direction ACL expected on
++// the node switch. It appends to (not replaces) logicalSwitch.ACLs, so call it
++// after getAllowFromNodeExpectedACLWithAction with the same logicalSwitch.
++func getAllowToNodeExpectedACL(nodeName, mgmtIP string, logicalSwitch *nbdb.LogicalSwitch, controllerName string, action nbdb.ACLAction) *nbdb.ACL {
++	var ipFamily = "ip4"
++	if utilnet.IsIPv6(ovntest.MustParseIP(mgmtIP)) {
++		ipFamily = "ip6"
++	}
++	match := fmt.Sprintf("%s.dst==%s", ipFamily, mgmtIP)
++
++	dbIDs := getAllowToNodeACLDbIDs(nodeName, mgmtIP, controllerName)
++	replyACL := libovsdbops.BuildACL(
++		libovsdbutil.GetACLName(dbIDs),
++		nbdb.ACLDirectionFromLport,
++		types.DefaultAllowPriority,
++		match,
++		action,
++		types.OvnACLLoggingMeter,
++		"",
++		false,
++		dbIDs.GetExternalIDs(),
++		nil,
++		types.DefaultACLTier)
++	replyACL.UUID = dbIDs.String() + "-UUID"
++	if logicalSwitch != nil {
++		logicalSwitch.ACLs = append(logicalSwitch.ACLs, replyACL.UUID)
++	}
++	return replyACL
++}
++
++func getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP string, logicalSwitch *nbdb.LogicalSwitch, controllerName string, action nbdb.ACLAction) *nbdb.ACL {
+ 	var ipFamily = "ip4"
+ 	if utilnet.IsIPv6(ovntest.MustParseIP(mgmtIP)) {
+ 		ipFamily = "ip6"
+@@ -2342,7 +2376,7 @@ func getAllowFromNodeExpectedACL(nodeName, mgmtIP string, logicalSwitch *nbdb.Lo
+ 		nbdb.ACLDirectionToLport,
+ 		types.DefaultAllowPriority,
+ 		match,
+-		nbdb.ACLActionAllowRelated,
++		action,
+ 		types.OvnACLLoggingMeter,
+ 		"",
+ 		false,
+@@ -2391,6 +2425,12 @@ var _ = ginkgo.Describe("OVN AllowFromNode ACL low-level operations", func() {
+ 			Name: nodeName,
+ 			UUID: nodeName + "_UUID",
+ 		}
++		// Validation-build deviation: this build defaults the stateless
++		// management-port ACL gate ON, so specs exercising the stateful
++		// (allow-related) path must pin the gate OFF explicitly instead of
++		// relying on the ambient default. The stateless specs set it back to
++		// true inside their It bodies (which run after this BeforeEach).
++		config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
+ 	})
+ 
+ 	ginkgo.AfterEach(func() {
+@@ -2486,6 +2526,147 @@ var _ = ginkgo.Describe("OVN AllowFromNode ACL low-level operations", func() {
+ 			}
+ 			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
+ 		})
++
++		ginkgo.It(fmt.Sprintf("creating a stateless ACL when the stateless management-port ACL feature gate is enabled, %s mode", ipMode), func() {
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++			ginkgo.DeferCleanup(func() {
++				config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++			})
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++				getAllowToNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
++
++		ginkgo.It(fmt.Sprintf("updating an existing stateful ACL to stateless when the feature gate is enabled, %s mode", ipMode), func() {
++			// upgrade path: a switch created before the gate was enabled carries
++			// an allow-related ACL; re-running addAllowACLFromNode must flip the
++			// action in place (action is a mutable ACL field).
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++					getAllowFromNodeExpectedACL(nodeName, mgmtIP, nil, controllerName),
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++			ginkgo.DeferCleanup(func() {
++				config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++			})
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++				getAllowToNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
++
++		ginkgo.It(fmt.Sprintf("updating existing stale tier-0 ACLs in place when the feature gate is enabled, %s mode", ipMode), func() {
++			// upgrade path: a switch provisioned before tiered ACLs existed
++			// carries tier-0 rows; re-running addAllowACLFromNode must update
++			// both the from-node ACL and the companion reply ACL in place
++			// (tier is a mutable ACL field).
++			staleAllowACL := getAllowFromNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName)
++			staleAllowACL.Tier = types.PrimaryACLTier
++			staleReplyACL := getAllowToNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName,
++				nbdb.ACLActionAllowStateless)
++			staleReplyACL.Tier = types.PrimaryACLTier
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++					staleAllowACL,
++					staleReplyACL,
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++			ginkgo.DeferCleanup(func() {
++				config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++			})
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++				getAllowToNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName,
++					nbdb.ACLActionAllowStateless),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
++
++		ginkgo.It(fmt.Sprintf("removing the companion reply ACL and reverting to stateful when the feature gate is disabled, %s mode", ipMode), func() {
++			// rollback path: a switch provisioned while the gate was enabled
++			// carries a stateless from-node ACL and its companion; with the
++			// gate disabled, re-running addAllowACLFromNode must flip the
++			// action back to allow-related in place and remove the companion.
++			initialNbdb := libovsdbtest.TestSetup{
++				NBData: []libovsdbtest.TestData{
++					logicalSwitch,
++					getAllowFromNodeExpectedACLWithAction(nodeName, mgmtIP, logicalSwitch, controllerName,
++						nbdb.ACLActionAllowStateless),
++					getAllowToNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName,
++						nbdb.ACLActionAllowStateless),
++				},
++			}
++
++			var err error
++			var nbClient libovsdbclient.Client
++			nbClient, nbCleanup, err = libovsdbtest.NewNBTestHarness(initialNbdb, nil)
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++
++			fakeController := getFakeController(nbClient)
++			err = fakeController.addAllowACLFromNode(nodeName, ovntest.MustParseIP(mgmtIP))
++			gomega.Expect(err).NotTo(gomega.HaveOccurred())
++
++			expectedData := []libovsdbtest.TestData{
++				logicalSwitch,
++				getAllowFromNodeExpectedACL(nodeName, mgmtIP, logicalSwitch, controllerName),
++			}
++			gomega.Expect(nbClient).Should(libovsdbtest.HaveData(expectedData...))
++		})
+ 	}
+ })
+ 
+diff --git a/go-controller/pkg/ovn/udn_isolation.go b/go-controller/pkg/ovn/udn_isolation.go
+index e656e5d29..0d853d76b 100644
+--- a/go-controller/pkg/ovn/udn_isolation.go
++++ b/go-controller/pkg/ovn/udn_isolation.go
+@@ -31,9 +31,10 @@ import (
+ const (
+ 	// UDN ACL names, should be unique across all controllers
+ 	// Default network-only ACLs:
+-	allowHostARPACL        = "AllowHostARPPrimaryUDN"
+-	allowHostPrimaryUDNACL = "AllowHostPrimaryUDN"
+-	denyPrimaryUDNACL      = "DenyPrimaryUDN"
++	allowHostARPACL          = "AllowHostARPPrimaryUDN"
++	allowHostPrimaryUDNACL   = "AllowHostPrimaryUDN"
++	allowHostPrimaryUDNReply = "AllowHostPrimaryUDNReply"
++	denyPrimaryUDNACL        = "DenyPrimaryUDN"
+ 	// OpenPortACLPrefix is used to build per-pod ACLs, pod name should be added to the prefix to build a unique name
+ 	OpenPortACLPrefix = "OpenPort-"
+ 	// the same tier is used for all UDN isolation ACLs
+@@ -77,7 +78,10 @@ func (oc *DefaultNetworkController) setupUDNACLs(mgmtPortIPs []net.IP) error {
+ 	}
+ 	// Now add ACLs to limit non-primary pods traffic to only allow kubelet probes
+ 	// - egress+ingress -> allow ARP to/from mgmtPort
+-	// - ingress -> allow-related all from mgmtPort
++	// - ingress -> allow-related all from mgmtPort (allow-stateless when the
++	//   stateless management-port ACL gate is enabled, plus an explicit egress
++	//   reply allow below, since the tier-0 egress deny would drop replies that
++	//   no longer ride conntrack-permitted traffic)
+ 	// - egress+ingress -> deny everything else
+ 	pgName := libovsdbutil.GetPortGroupName(pgIDs)
+ 	egressDenyIDs := oc.getUDNACLDbIDs(denyPrimaryUDNACL, libovsdbutil.ACLEgress)
+@@ -107,6 +111,25 @@ func (oc *DefaultNetworkController) setupUDNACLs(mgmtPortIPs []net.IP) error {
+ 		return match
+ 	}
+ 
++	// getIPMatch builds the management-port IP match for the given direction:
++	// "src" for traffic from the node, "dst" for replies to it.
++	getIPMatch := func(direction string) string {
++		match := "("
++		for i, mgmtPortIP := range mgmtPortIPs {
++			ipFamily := "ip4"
++			if utilnet.IsIPv6(mgmtPortIP) {
++				ipFamily = "ip6"
++			}
++			ipMatch := fmt.Sprintf("%s.%s==%s", ipFamily, direction, mgmtPortIP.String())
++			if i > 0 {
++				match += " || "
++			}
++			match += ipMatch
++		}
++		match += ")"
++		return match
++	}
++
+ 	egressARPIDs := oc.getUDNACLDbIDs(allowHostARPACL, libovsdbutil.ACLEgress)
+ 	match = libovsdbutil.GetACLMatch(pgName, getARPMatch(libovsdbutil.ACLEgress), libovsdbutil.ACLEgress)
+ 	egressARPACL := libovsdbutil.BuildACL(egressARPIDs, types.PrimaryUDNAllowPriority, match, nbdb.ACLActionAllow,
+@@ -123,29 +146,41 @@ func (oc *DefaultNetworkController) setupUDNACLs(mgmtPortIPs []net.IP) error {
+ 		nil, libovsdbutil.LportIngress, isolationTier)
+ 
+ 	ingressAllowIDs := oc.getUDNACLDbIDs(allowHostPrimaryUDNACL, libovsdbutil.ACLIngress)
+-	match = "("
+-	for i, mgmtPortIP := range mgmtPortIPs {
+-		ipFamily := "ip4"
+-		if utilnet.IsIPv6(mgmtPortIP) {
+-			ipFamily = "ip6"
+-		}
+-		ipMatch := fmt.Sprintf("%s.src==%s", ipFamily, mgmtPortIP.String())
+-		if i > 0 {
+-			match += " || "
+-		}
+-		match += ipMatch
+-	}
+-	match += ")"
+-	match = libovsdbutil.GetACLMatch(pgName, match, libovsdbutil.ACLIngress)
+-	ingressAllowACL := libovsdbutil.BuildACL(ingressAllowIDs, types.PrimaryUDNAllowPriority, match, nbdb.ACLActionAllowRelated,
++	match = libovsdbutil.GetACLMatch(pgName, getIPMatch("src"), libovsdbutil.ACLIngress)
++	// Follow the verb selection of the node-switch management-port ACL
++	// (addAllowACLFromNode): stateful allow-related by default, stateless
++	// when the feature gate is enabled, so primary UDN pods do not keep the
++	// node switch stateful.
++	ingressAllowAction := nbdb.ACLActionAllowRelated
++	if config.OVNKubernetesFeature.EnableStatelessMgmtPortACL {
++		ingressAllowAction = nbdb.ACLActionAllowStateless
++	}
++	ingressAllowACL := libovsdbutil.BuildACL(ingressAllowIDs, types.PrimaryUDNAllowPriority, match, ingressAllowAction,
+ 		nil, libovsdbutil.LportIngress, isolationTier)
+ 
+-	ops, err := libovsdbops.CreateOrUpdateACLsOps(oc.nbClient, nil, oc.GetSamplingConfig(), egressDenyACL, egressARPACL, ingressARPACL, ingressDenyACL, ingressAllowACL)
++	udnACLs := []*nbdb.ACL{egressDenyACL, egressARPACL, ingressARPACL, ingressDenyACL, ingressAllowACL}
++	if config.OVNKubernetesFeature.EnableStatelessMgmtPortACL {
++		// Companion reply allow: without conntrack-permitted traffic, the
++		// reply to a node->pod flow (kubelet probe, node access) would hit
++		// the tier-0 egress deny above before the node switch's tier-2
++		// companion could allow it.
++		egressAllowIDs := oc.getUDNACLDbIDs(allowHostPrimaryUDNReply, libovsdbutil.ACLEgress)
++		match = libovsdbutil.GetACLMatch(pgName, getIPMatch("dst"), libovsdbutil.ACLEgress)
++		egressAllowACL := libovsdbutil.BuildACL(egressAllowIDs, types.PrimaryUDNAllowPriority, match,
++			nbdb.ACLActionAllowStateless, nil, libovsdbutil.LportEgress, isolationTier)
++		udnACLs = append(udnACLs, egressAllowACL)
++	} else if err := oc.deleteUDNReplyACL(pgName); err != nil {
++		// the gate is off: remove any companion reply ACL provisioned while
++		// it was on (rollback path); idempotent no-op otherwise.
++		return err
++	}
++
++	ops, err := libovsdbops.CreateOrUpdateACLsOps(oc.nbClient, nil, oc.GetSamplingConfig(), udnACLs...)
+ 	if err != nil {
+ 		return fmt.Errorf("failed to create or update UDN ACLs: %v", err)
+ 	}
+ 
+-	ops, err = libovsdbops.AddACLsToPortGroupOps(oc.nbClient, ops, pgName, egressDenyACL, egressARPACL, ingressARPACL, ingressDenyACL, ingressAllowACL)
++	ops, err = libovsdbops.AddACLsToPortGroupOps(oc.nbClient, ops, pgName, udnACLs...)
+ 	if err != nil {
+ 		return fmt.Errorf("failed to add UDN ACLs to portGroup %s: %v", pgName, err)
+ 	}
+@@ -154,6 +189,26 @@ func (oc *DefaultNetworkController) setupUDNACLs(mgmtPortIPs []net.IP) error {
+ 	return err
+ }
+ 
++// deleteUDNReplyACL removes the companion reply-direction ACL provisioned on the
++// secondary pods port group while EnableStatelessMgmtPortACL was enabled.
++// Removing the ACL from the port group deletes the row, as it holds the only
++// reference.
++func (oc *DefaultNetworkController) deleteUDNReplyACL(pgName string) error {
++	p := libovsdbops.GetPredicate[*nbdb.ACL](
++		oc.getUDNACLDbIDs(allowHostPrimaryUDNReply, libovsdbutil.ACLEgress), nil)
++	staleACLs, err := libovsdbops.FindACLsWithPredicate(oc.nbClient, p)
++	if err != nil {
++		return fmt.Errorf("failed to find the UDN companion reply ACL: %v", err)
++	}
++	if len(staleACLs) == 0 {
++		return nil
++	}
++	if err := libovsdbops.DeleteACLsFromPortGroups(oc.nbClient, []string{pgName}, staleACLs...); err != nil {
++		return fmt.Errorf("failed to remove the UDN companion reply ACL %v from port group %s: %v", staleACLs, pgName, err)
++	}
++	return nil
++}
++
+ func (oc *DefaultNetworkController) getSecondaryPodsPortGroupDbIDs() *libovsdbops.DbObjectIDs {
+ 	return libovsdbops.NewDbObjectIDs(libovsdbops.PortGroupUDN, oc.controllerName,
+ 		map[libovsdbops.ExternalIDKey]string{
+diff --git a/go-controller/pkg/ovn/udn_isolation_test.go b/go-controller/pkg/ovn/udn_isolation_test.go
+index 166da1599..163b3cca2 100644
+--- a/go-controller/pkg/ovn/udn_isolation_test.go
++++ b/go-controller/pkg/ovn/udn_isolation_test.go
+@@ -5,6 +5,7 @@ package ovn
+ 
+ import (
+ 	"fmt"
++	"net"
+ 	"strings"
+ 
+ 	nettypes "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
+@@ -136,6 +137,122 @@ var _ = Describe("UDN Isolation", func() {
+ 		}
+ 	})
+ 
++	// buildExpectedUDNIsolationACLs mirrors the ACL set setupUDNACLs provisions
++	// on the secondary pods port group: stateful from-host ACL and no companion
++	// when stateless is false, allow-stateless from-host ACL plus the companion
++	// reply allow when stateless is true.
++	buildExpectedUDNIsolationACLs := func(fakeController *DefaultNetworkController, pgName string, mgmtIP string, stateless bool) []*nbdb.ACL {
++		build := func(name string, dir libovsdbutil.ACLDirection, priority int, match string,
++			action nbdb.ACLAction, applyDir libovsdbutil.ACLPipelineType) *nbdb.ACL {
++			dbIDs := fakeController.getUDNACLDbIDs(name, dir)
++			acl := libovsdbutil.BuildACL(dbIDs, priority, match, action, nil, applyDir, isolationTier)
++			acl.UUID = dbIDs.String() + "-UUID"
++			return acl
++		}
++		ingressAllowAction := nbdb.ACLActionAllowRelated
++		if stateless {
++			ingressAllowAction = nbdb.ACLActionAllowStateless
++		}
++		acls := []*nbdb.ACL{
++			build(denyPrimaryUDNACL, libovsdbutil.ACLEgress, types.PrimaryUDNDenyPriority,
++				libovsdbutil.GetACLMatch(pgName, "", libovsdbutil.ACLEgress), nbdb.ACLActionDrop, libovsdbutil.LportEgress),
++			build(allowHostARPACL, libovsdbutil.ACLEgress, types.PrimaryUDNAllowPriority,
++				libovsdbutil.GetACLMatch(pgName, fmt.Sprintf("(( arp && arp.tpa == %s ))", mgmtIP), libovsdbutil.ACLEgress),
++				nbdb.ACLActionAllow, libovsdbutil.LportEgress),
++			build(allowHostARPACL, libovsdbutil.ACLIngress, types.PrimaryUDNAllowPriority,
++				libovsdbutil.GetACLMatch(pgName, fmt.Sprintf("(( arp && arp.spa == %s ))", mgmtIP), libovsdbutil.ACLIngress),
++				nbdb.ACLActionAllow, libovsdbutil.LportIngress),
++			build(denyPrimaryUDNACL, libovsdbutil.ACLIngress, types.PrimaryUDNDenyPriority,
++				libovsdbutil.GetACLMatch(pgName, "", libovsdbutil.ACLIngress), nbdb.ACLActionDrop, libovsdbutil.LportIngress),
++			build(allowHostPrimaryUDNACL, libovsdbutil.ACLIngress, types.PrimaryUDNAllowPriority,
++				libovsdbutil.GetACLMatch(pgName, fmt.Sprintf("(ip4.src==%s)", mgmtIP), libovsdbutil.ACLIngress),
++				ingressAllowAction, libovsdbutil.LportIngress),
++		}
++		if stateless {
++			acls = append(acls, build(allowHostPrimaryUDNReply, libovsdbutil.ACLEgress, types.PrimaryUDNAllowPriority,
++				libovsdbutil.GetACLMatch(pgName, fmt.Sprintf("(ip4.dst==%s)", mgmtIP), libovsdbutil.ACLEgress),
++				nbdb.ACLActionAllowStateless, libovsdbutil.LportEgress))
++		}
++		return acls
++	}
++
++	It("provisions the from-host ACL stateless with a companion reply allow when the gate is enabled", func() {
++		config.OVNKubernetesFeature.EnableMultiNetwork = true
++		config.OVNKubernetesFeature.EnableNetworkSegmentation = true
++		config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = true
++		DeferCleanup(func() {
++			config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++		})
++		fakeController := getFakeController(types.DefaultNetworkControllerName)
++
++		pgIDs := fakeController.getSecondaryPodsPortGroupDbIDs()
++		pgName := libovsdbutil.GetPortGroupName(pgIDs)
++		// the port group must pre-exist: setupUDNACLs does not create it itself
++		pg := libovsdbutil.BuildPortGroup(pgIDs, nil, nil)
++
++		nbClient, nbCleanup, err := libovsdbtest.NewNBTestHarness(libovsdbtest.TestSetup{
++			NBData: []libovsdbtest.TestData{pg},
++		}, nil)
++		Expect(err).NotTo(HaveOccurred())
++		defer nbCleanup.Cleanup()
++		fakeController.nbClient = nbClient
++
++		mgmtIP := "192.168.10.10"
++		Expect(fakeController.setupUDNACLs([]net.IP{net.ParseIP(mgmtIP)})).To(Succeed())
++
++		expectedACLs := buildExpectedUDNIsolationACLs(fakeController, pgName, mgmtIP, true)
++		for _, acl := range expectedACLs {
++			pg.ACLs = append(pg.ACLs, acl.UUID)
++		}
++		pg.UUID = pgIDs.String() + "-UUID"
++		expectedData := []libovsdbtest.TestData{pg}
++		for _, acl := range expectedACLs {
++			expectedData = append(expectedData, acl)
++		}
++		Expect(nbClient).To(libovsdbtest.HaveData(expectedData...))
++	})
++
++	It("keeps the from-host ACL stateful and removes the companion reply allow when the gate is disabled", func() {
++		// rollback path: while the gate was enabled, the port group carried an
++		// allow-stateless from-host ACL and its companion reply allow; with the
++		// gate disabled, re-running setupUDNACLs must revert the action in place
++		// and remove the companion from the port group (deleting the row).
++		config.OVNKubernetesFeature.EnableMultiNetwork = true
++		config.OVNKubernetesFeature.EnableNetworkSegmentation = true
++		config.OVNKubernetesFeature.EnableStatelessMgmtPortACL = false
++		fakeController := getFakeController(types.DefaultNetworkControllerName)
++
++		pgIDs := fakeController.getSecondaryPodsPortGroupDbIDs()
++		pgName := libovsdbutil.GetPortGroupName(pgIDs)
++
++		mgmtIP := "192.168.10.10"
++		seedACLs := buildExpectedUDNIsolationACLs(fakeController, pgName, mgmtIP, true)
++		pg := libovsdbutil.BuildPortGroup(pgIDs, nil, seedACLs)
++		pg.UUID = pgIDs.String() + "-UUID"
++
++		nbData := []libovsdbtest.TestData{pg}
++		for _, acl := range seedACLs {
++			nbData = append(nbData, acl)
++		}
++		nbClient, nbCleanup, err := libovsdbtest.NewNBTestHarness(libovsdbtest.TestSetup{
++			NBData: nbData,
++		}, nil)
++		Expect(err).NotTo(HaveOccurred())
++		defer nbCleanup.Cleanup()
++		fakeController.nbClient = nbClient
++
++		Expect(fakeController.setupUDNACLs([]net.IP{net.ParseIP(mgmtIP)})).To(Succeed())
++
++		expectedACLs := buildExpectedUDNIsolationACLs(fakeController, pgName, mgmtIP, false)
++		expectedPg := libovsdbutil.BuildPortGroup(pgIDs, nil, expectedACLs)
++		expectedPg.UUID = pg.UUID
++		expectedData := []libovsdbtest.TestData{expectedPg}
++		for _, acl := range expectedACLs {
++			expectedData = append(expectedData, acl)
++		}
++		Expect(nbClient).To(libovsdbtest.HaveData(expectedData...))
++	})
++
+ 	Describe("ConfigureAdvertisedNetworkIsolation", func() {
+ 		expectedDropACLMatch := func() string {
+ 			v4HashName, v6HashName := addressset.GetHashNamesForAS(GetAdvertisedNetworkSubnetsAddressSetDBIDs())

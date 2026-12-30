@@ -1,0 +1,47 @@
+# Validation build v2 log — ovnkube stateless-mgmt-port-acl + companion reply allow (A2, default ON)
+# date: 2026-12-30T16:20-16:40Z  host: 7.3.11-200.fc44.x86_64 x86_64  go: go1.26.5
+# source: .upstream/ovn-kubernetes @ c5a1a1ba2d92defe6245caaa342cb021ba311fd3 (origin/release-4.22)
+#         + fix-a2.patch (A1 gate + A2 companion reply allow + UDN isolation stateless flip
+#           + validation delta that defaults the gate ON; == git diff of the clone)
+
+## 1. go build (static, linux/amd64)
+$ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o ovnkube ./cmd/ovnkube
+PASS — ELF 64-bit LSB executable, x86-64, statically linked; 120584960 bytes; mode 0755
+7f63d21fd4d4d77afd660e0809341b3d2e6feed48928bd69b29a4b33d76dec80  ovnkube   (md5 f7d33b7cb3caa10ebfd97ccf9eb956c2)
+
+## 2. go vet — clean
+$ go vet -mod=vendor ./pkg/ovn/ ./pkg/config/ ./pkg/libovsdb/ops/   # no findings
+$ gofmt -l pkg/                                                    # no findings
+
+## 3. unit tests (validation tree: gate defaulted ON, test-only BeforeEach pins for stateful-path specs)
+$ go test -mod=vendor -count=1 ./pkg/config/...
+ok  pkg/config   0.270s
+
+$ go test -mod=vendor -count=1 -v ./pkg/ovn/ -run TestClusterNode -args --ginkgo.focus=AllowFromNode
+SUCCESS! -- 14 Passed | 0 Failed | 3 Pending | 512 Skipped
+  (A1 was 10; A2 adds 4: ipv4+ipv6 "updating existing stale tier-0 ACLs in place when the gate is
+   enabled" and "removing the companion reply ACL and reverting to stateful when the gate is disabled";
+   the two A1 stateless specs now also assert the companion reply ACL row + switch attachment)
+
+$ go test -mod=vendor -count=1 -v ./pkg/ovn/ -run TestClusterNode -args --ginkgo.focus="UDN Isolation"
+SUCCESS! -- 10 Passed | 0 Failed | 3 Pending | 516 Skipped
+  (A2 adds 2: "provisions the from-host ACL stateless with a companion reply allow when the gate is
+   enabled" and "keeps the from-host ACL stateful and removes the companion reply allow when the
+   gate is disabled"; full-DB HaveData assertions incl. strong-reference GC of the removed row)
+
+$ go test -mod=vendor -count=1 ./pkg/libovsdb/...
+ok  pkg/libovsdb/ops  12.200s
+ok  pkg/libovsdb/util 1.122s
+  (touched db_object_types.go — new ACLNetpolNodeReply type — and sample.go — new owner in
+   getACLSampleFeature's NetworkPolicySample case)
+
+## 4. unit tests (upstream fix.patch variant: gate default OFF, validation hunks excluded)
+The validation-only hunks (config.go default-ON initializer + policy_test.go BeforeEach pin) were
+temporarily reverted; build + both ginkgo focuses re-run:
+$ go build -mod=vendor ./...                       # PASS
+$ ... --ginkgo.focus=AllowFromNode                 # ok pkg/ovn 1.588s
+$ ... --ginkgo.focus="UDN Isolation"               # ok pkg/ovn 1.480s
+Validation hunks restored; git diff verified byte-identical to fix-a2.patch (round-trip OK).
+`git apply --check fix.patch` against pristine c5a1a1ba: PASS.
+
+Full logs: testlogs/. Image build: build.log. Push: push-ovnkube.log, push-release.log.

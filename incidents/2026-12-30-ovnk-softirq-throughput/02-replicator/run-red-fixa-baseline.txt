@@ -1,0 +1,46 @@
+PCTR-107793 replicator (incident 2026-12-30-ovnk-softirq-throughput)
+mode: RED reproduction   run: 2026-12-30T14:30:58Z
+thresholds: %si>=40.0 OR (busy>=95.0% and idle<=0.5%); reported<=25% of 2000m; drop>=30.0%; lookups/pkt>=3.0
+
+=== [14:30:58] switching workload to the minimized 'single' profile (pre-approved) ===
+configmap/pctr-config configured
+configmap/pctr-config configured
+configmap/pctr-config configured
+deployment.apps/pctr-sender scaled
+configmap/pctr-config unchanged
+Set FAULT (TTL=255). Rolling server first...
+deployment.apps/pctr-server restarted
+Rolling senders...
+deployment.apps/pctr-sender restarted
+
+=== [14:31:11] waiting for exactly one stable Running sender pod ===
+
+=== [14:31:18] sender co-located with server on m0.ngc686.lab.local; rescheduling (try 1/5) ===
+
+=== [14:31:21] placement: server pctr-server-cfcb89bf4-5ll4n @ m0.ngc686.lab.local | sender pctr-sender-69c7974c97-bb8xq @ m2.ngc686.lab.local (cross-node -> geneve encap) ===
+
+=== [14:31:21] waiting for sender steady state ===
+sender pinned to CPU 32; OutDatagrams advancing (372602 -> 956530)
+
+=== [14:31:40] launching node capture on m2.ngc686.lab.local (45s window; oc debug boots in ~30-60s) ===
+
+=== [14:31:44] capturing pod-side window aligned to the node window ===
+
+=== [14:32:26] waiting for node capture to complete ===
+
+=== [14:32:31] parsing captured window ===
+
+=== [14:32:31] mechanism metrics (phase-4 fix targets) ===
+  sender pps ceiling             : 153150 pps (single unpaced thread)
+  sender pinned CPU cpu32   : %si=59.36  %sys=34.35  %usr=3.07  %idle=0.00  (busy=100.00%)
+  sender reported CPU            : 374m = 18.7% of 2000m limit
+  receiver delivered / dropped   : 98923/s vs 54065/s at rcvbuf -> drop ratio 35.34% of offered
+  sender-node OVS lookups        : 717791/s = 4.69 lookups/packet (upcalls 42.3/s, masks/pkt 3.54)
+
+=== [14:32:31] failure-signature assertions ===
+  A1 sender pinned-CPU saturation    : %si=59.36 >= 40.0 OR busy=100.00 >= 95.0 with idle=0.00 <= 0.5 ... PASS
+  A2 invisible to container metrics  : reported 374m <= 500 (25% of limit) ... PASS
+  A3 receiver starved -> rcvbuf drops: 35.34% >= 30.0 ... PASS
+  A4 per-packet datapath work        : 4.69 lookups/pkt >= 3.0 ... PASS
+
+RESULT: RED — failure signature reproduced (all assertions hold). Exit 1.
