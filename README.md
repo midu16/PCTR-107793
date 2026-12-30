@@ -132,6 +132,12 @@ whichever load profile is currently in `20-configmap.yaml`.
 - `Dockerfile` — UBI9 + python3 (registry mode)
 - `10-namespace.yaml`, `20-configmap.yaml`, `25-scripts-cm.yaml`, `30-server.yaml`, `40-sender.yaml`, `50-node-tracer.yaml`
 - `repro.sh` — build/deploy/tracer/single/fanin/fault/baseline/clean
-- `collect.sh` — evidence capture
+- `collect.sh` — evidence capture (single-node oriented)
+- `collect-node-evidence.sh` — multi-node evidence capture (paired 60 s
+  snapshots + `ovs-dpctl` flows + tracer CSVs on every node running a pctr pod)
+- `analyze-evidence.py` — computes per-CPU NET_RX/%si deltas, OVS lookup/mask
+  rates and pod-side drop rates from the collected snapshots
+- `evidence-single/`, `evidence-fault/`, `evidence-baseline/`,
+  `evidence-RESULTS.md`, `docs/replication-report.md` — ngc686 (3-node) run
 - `docs/replication-report.md` — element-by-element replication of the described mechanism
 - `evidence-RESULTS.md` — fan-in fault/baseline findings on the current cluster
