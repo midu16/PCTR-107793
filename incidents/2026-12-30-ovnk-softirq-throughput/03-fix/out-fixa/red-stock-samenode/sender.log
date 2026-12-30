@@ -1,0 +1,2 @@
+pinned to CPU 8
+[sender] -> ('172.22.0.25', 5000) ports 21 threads 1 rate UNLIMITED pkt 1200B

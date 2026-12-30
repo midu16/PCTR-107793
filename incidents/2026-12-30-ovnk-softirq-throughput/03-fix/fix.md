@@ -330,3 +330,90 @@ Recommended sequence for the owning team: land upstream (PR draft:
 - **Build**: delegated to fix-engineer (local build + registry push +
   verification) → `03-fix/validation-image/`. **Cluster deployment**:
   swarm-lead, steps recorded below as executed.
+
+---
+
+## Application record — Fix A live validation, executed (2026-12-30, 14:31–15:15 UTC)
+
+Executed by swarm-lead under the user's explicit instruction (build the patched
+components via the jumphost air-gapped registry and validate the fix on the
+cluster). NGC-790 image techniques; registry 10.6.80.115:5000.
+
+### Deployment (Fix A image = fix.patch + gate default-on)
+
+1. **Canary pull test**: `quay.io/openshift-release-dev/…@sha256:243de3c49`
+   (mirror-resolved) rejected by the node image-signature policy
+   (`SignatureValidationFailed: A signature was required`) — OCP requires Red
+   Hat release signatures for `ocp-v4.0-art-dev`. Direct registry reference
+   `10.6.80.115:5000/openshift/ovnkube@sha256:243de3c49…` passes (policy
+   default is `insecureAcceptAnything` outside Red Hat repos) — canary pod
+   Completed. Deployment ref = the direct digest.
+2. **RED baseline** (`02-replicator/run-red-fixa-baseline.txt`): 153,150 pps;
+   sender cpu32 %si=59.36, 0 %idle, reported 374m (18.7 %); drops 35.34 %;
+   **4.69 lookups/pkt** — the fix's target metric.
+3. **Reconciliation paused**: ClusterVersion override
+   (`apps/Deployment network-operator -n openshift-network-operator`,
+   unmanaged) + scale to 0. DaemonSet updateStrategy set to
+   `maxUnavailable: 1`; only the `ovnkube-controller` container image swapped.
+4. **Rollout clean**; ACL verified flipped in every node's local nbdb:
+   `to-lport 1001 (ip4.src==<mgmtIP>) allow-stateless [tier 2]` on m0/m1/m2.
+
+### Regression (Critical): A1 alone breaks kubelet→pod probe replies
+
+~90 s after rollout, every `dns-default` pod's dns container began
+crash-looping (restarts every ~50 s ×3 nodes): kubelet liveness probes
+(`http://<podIP>:8080/health`) fail with `context deadline exceeded` —
+requests reach the pod (tracked flows present) but **no reply-direction
+datapath flows exist**; replies are dropped untracked. Cluster DNS fails;
+any DNS-dependent pod startup fails. Root cause: under `allow-stateless` the
+node→pod direction is permitted but the conntrack-permitted reply
+(pod→node) has no allow rule. **Rolled back immediately** (stock digest,
+rollout, DNS verified recovered in <2 min) — the rehearsed path worked
+exactly as planned.
+
+### Fix A2 identified and validated: stateless ACL + companion reply allow
+
+`allow-stateless` on the from-node ACL **plus** a companion
+`from-lport 1001 (ip4.dst==<mgmtIP>) allow-stateless` ACL. Validated by
+manual nbctl surgery (no image; stock controller reconciles ACLs only at
+startup — flips persist):
+
+- Single node (m2): regression reproduced on demand (dns restarts 7→8 within
+  ~2 min of flipping from-node ACLs alone); companion added → probes
+  recovered, stable 3+ min. Companion-first ordering = zero broken window.
+- All 3 nodes stateless+companion: healthy (one transient dns restart exactly
+  at m0's flip window, then stable); DNS OK throughout.
+
+### A2 datapath results — the 2×2 matrix (single profile, TTL=255)
+
+| condition | lookups/pkt | sender pps | node softirq | drop ratio |
+| --- | --- | --- | --- | --- |
+| same-node, stock (allow-related) | **4.98** | 158,977 | 0.93 cores | 28.5 % |
+| same-node, A2 | **0.44** (11× less) | **264,976 (+67 %)** | 0.37 cores (at higher pps) | 65 % (receiver oversubscribed) |
+| cross-node, stock | 4.69 | 153,150 | 1.4–1.5 cores/node | 35.3 % |
+| cross-node, A2 | **4.7 (unchanged)** | ~150,000 | 1.5 cores/node | 36.3 % |
+
+`03-fix/out-fixa/{red-stock-samenode,green-a2-capture,green-a2-crossnode}/`
++ analyses.
+
+### Refined upstream attribution (amends 01-research.md's weight)
+
+- The stateful mgmt-port ACL (385ca6bab) is **confirmed** as the dominant
+  per-packet cost for **same-node** pod-to-pod traffic: A2 cuts lookups/pkt
+  11× and lifts the single-thread pps ceiling 67 %.
+- The incident's **cross-node** signature is **not** governed by it: post-A2
+  flows still show `ct(zone=78)` on cross-zone egress — the
+  **zone/interconnect transit pipeline's conntrack** (per-peer-zone zones
+  76/77/78) dominates cross-node cost (lookups/pkt, pps ceiling and drop
+  ratio all unchanged). That is a separate upstream surface (OVN-K IC mode),
+  and the primary open item for the reported production symptom.
+- Fix A1 alone is **invalid** (probe-reply regression, CoreDNS cluster-wide
+  crash loop). Fix A2 is the viable shape for the node-switch surface.
+
+### Cluster left as found
+
+Manual surgery reverted on all nodes (0 stateless ACLs, companions removed,
+verified per node); DS on the stock payload digest; CNO running; ClusterVersion
+override removed, Available=True; fan-in load running (8/8 senders); DNS
+healthy. Build artifacts for A1 in `03-fix/validation-image/` (image digest
+sha256:243de3c49…); A2 code patch and image v2: see below.

@@ -1,0 +1,17 @@
+PCTR-107793 replicator (incident 2026-12-30-ovnk-softirq-throughput)
+mode: RED reproduction   run: 2026-12-30T14:40:45Z
+thresholds: %si>=40.0 OR (busy>=95.0% and idle<=0.5%); reported<=25% of 2000m; drop>=30.0%; lookups/pkt>=3.0
+
+=== [14:40:45] switching workload to the minimized 'single' profile (pre-approved) ===
+configmap/pctr-config unchanged
+configmap/pctr-config unchanged
+configmap/pctr-config unchanged
+deployment.apps/pctr-sender scaled
+configmap/pctr-config unchanged
+Set FAULT (TTL=255). Rolling server first...
+deployment.apps/pctr-server restarted
+Rolling senders...
+deployment.apps/pctr-sender restarted
+
+=== [14:40:57] waiting for exactly one stable Running sender pod ===
+!! HARNESS ERROR: sender never settled at exactly 1 Running pod

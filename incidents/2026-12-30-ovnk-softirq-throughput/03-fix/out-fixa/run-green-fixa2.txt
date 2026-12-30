@@ -1,0 +1,21 @@
+PCTR-107793 replicator (incident 2026-12-30-ovnk-softirq-throughput)
+mode: RED reproduction   run: 2026-12-30T15:05:07Z
+thresholds: %si>=40.0 OR (busy>=95.0% and idle<=0.5%); reported<=25% of 2000m; drop>=30.0%; lookups/pkt>=3.0
+
+=== [15:05:07] switching workload to the minimized 'single' profile (pre-approved) ===
+configmap/pctr-config configured
+configmap/pctr-config configured
+configmap/pctr-config configured
+deployment.apps/pctr-sender scaled
+configmap/pctr-config unchanged
+Set FAULT (TTL=255). Rolling server first...
+deployment.apps/pctr-server restarted
+Rolling senders...
+deployment.apps/pctr-sender restarted
+
+=== [15:05:20] waiting for exactly one stable Running sender pod ===
+
+=== [15:05:23] placement: server pctr-server-59c5c9975-dj6h8 @ m0.ngc686.lab.local | sender pctr-sender-6d7bb86bfc-rwpm8 @ m1.ngc686.lab.local (cross-node -> geneve encap) ===
+
+=== [15:05:23] waiting for sender steady state ===
+!! HARNESS ERROR: no 'pinned to CPU N' line in sender log (PIN=1 not active?)
