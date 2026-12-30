@@ -1,0 +1,33 @@
+# PCTR-107793 cpu-placement probe (single profile re-run, 2026-12-30T07:59:39Z)
+# Confirms WHERE the sender's packets are processed: on the CPU that ran sendto().
+# NOTE: /proc/softirqs NET_RX event counters for this stream are accounted on
+# pinned_cpu+1 (raise-accounting artifact); softnet_stat + /proc/stat %si show
+# the true placement on the pinned CPU itself.
+# sender pod: pctr-sender-698cccb4b-w9m8k on m2.ngc686.lab.local
+pod: [sender] -> ('172.22.0.140', 5000) ports 21 threads 1 rate UNLIMITED pkt 1200B
+    PID PSR %CPU COMMAND
+  17186  31  0.0 python3
+  19361   8  0.0 python3
+2565761  84  0.0 python3
+2604747  32 38.0 python3
+softnet_stat 10s deltas (processed, dropped, time_squeeze) — hot cpus:
+  cpu31: processed=      628 dropped=     0 squeeze=     0
+  cpu32: processed=1,482,791 dropped=     0 squeeze=     0
+  cpu33: processed=        4 dropped=     0 squeeze=     0
+  cpu34: processed=        3 dropped=     0 squeeze=     0
+  cpu32 over 10s: %usr=3.1 %sys=34.7 %softirq=59.0 %idle=0.0
+  cpu33 over 10s: %usr=0.0 %sys=0.1 %softirq=0.0 %idle=99.9
+Traceback (most recent call last):
+  File "<stdin>", line 420, in <module>
+IndexError: list index out of range
+# pod-side send rate over the same 10s:
+sender Udp t0: Udp: 5 0 12011300 19420442 12011300 0 0 0 0
+sender Udp t1: Udp: 5 0 13073702 21102061 13073702 0 0 0 0
+#
+# /proc/softirqs NET_RX event-counter artifact (measured in the same profile,
+# separate 10s sample): cpu33 events = 166,159/s while cpu33 processes ~nothing
+# (softnet_stat processed delta = 1-4 packets) and cpu32 (the pinned sender)
+# processes 147-148k packets/s. The NET_RX raise for this stream is accounted
+# on cpu33; the actual backlog processing and softirq TIME are on cpu32.
+# Conclusion: use /proc/stat %si + /proc/net/softnet_stat for CPU-placement
+# evidence; per-CPU /proc/softirqs event columns can misattribute by one CPU.
